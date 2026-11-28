@@ -1,7 +1,5 @@
 export const PROVIDER_SETTINGS = 'llm-pi-ai';
 export const COMPACTION_FIELD = 'dshAuxiliaryCompaction';
-export const THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
-export type ThinkingLevel = typeof THINKING_LEVELS[number];
 export type CompactionMode = 'dsh' | 'kimi' | 'remote-v2';
 
 export function isResponsesProtocol(value: unknown): boolean {

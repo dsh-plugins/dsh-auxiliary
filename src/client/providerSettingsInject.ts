@@ -1,5 +1,5 @@
 import {
-  COMPACTION_FIELD, PROVIDER_SETTINGS, THINKING_LEVELS, compactionMode, isResponsesProtocol, providerRow,
+  COMPACTION_FIELD, PROVIDER_SETTINGS, compactionMode, isResponsesProtocol, providerRow,
   type CompactionMode,
 } from '../provider-options.js';
 import { valueOf, type IApiClient, type SettingsNamespaceView, type SettingsPathOp } from './api.js';
@@ -24,11 +24,9 @@ interface Editor {
   container: HTMLElement;
   card: HTMLElement;
   anchor: Anchor;
-  reasoning?: HTMLSelectElement;
   compaction?: HTMLSelectElement;
-  reasoningDraft?: string;
   compactionDraft?: string;
-  pending?: { provider: string; reasoning?: string; compaction?: CompactionMode };
+  pending?: { provider: string; compaction?: CompactionMode };
 }
 
 function labelOf(select: HTMLSelectElement): string {
@@ -74,7 +72,6 @@ function addField(
   options: ReadonlyArray<readonly [string, string]>,
   initial: string,
   changed: (value: string) => void,
-  position: 'before' | 'after' = 'after',
 ): HTMLSelectElement {
   const parent = anchor.parentElement!;
   const container = document.createElement('div');
@@ -95,7 +92,7 @@ function addField(
   select.value = initial;
   select.addEventListener('change', () => changed(select.value));
   container.append(title, select);
-  parent[position](container);
+  parent.after(container);
   return select;
 }
 
@@ -109,12 +106,6 @@ async function saveOptions(api: IApiClient, pending: NonNullable<Editor['pending
       throw new Error('Provider settings are unavailable');
     }
     const ops: SettingsPathOp[] = [];
-    if (pending.reasoning !== undefined) {
-      const reasoning = [...path, 'reasoning'];
-      ops.push(pending.reasoning === ''
-        ? { op: 'unset', path: reasoning }
-        : { op: 'set', path: reasoning, value: pending.reasoning });
-    }
     if (pending.compaction !== undefined && isResponsesProtocol(profile.api)) {
       ops.push({ op: 'set', path: [...path, COMPACTION_FIELD], value: pending.compaction });
     }
@@ -201,15 +192,6 @@ export function startProviderSettingsInjection(
       const provider = selectedProvider(editor, byDisplay);
       const user = provider === undefined ? undefined : providerRow(namespace.user, provider);
       const value = provider === undefined ? undefined : providerRow(namespace.value, provider);
-      const reasoningAnchor = anchor.protocol ?? anchor.retry;
-      if (reasoningAnchor !== undefined && (creating || provider !== undefined) && !editor.reasoning?.isConnected) {
-        const level = editor.reasoningDraft ?? user?.reasoning ?? value?.reasoning;
-        const options = [['', t('providerReasoningInherit')], ...THINKING_LEVELS.map(level => [level, level] as const)] as const;
-        editor.reasoning = addField(reasoningAnchor, 'reasoning', t('providerReasoning'), options, typeof level === 'string' ? level : '', choice => {
-          editor.reasoningDraft = choice;
-        }, anchor.protocol === undefined ? 'before' : 'after');
-      }
-      if (editor.reasoning !== undefined) editor.reasoning.disabled = !writable || (reasoningAnchor?.disabled ?? false);
       const protocol = anchor.protocol?.value ?? user?.api ?? value?.api;
       const showCompaction = !creating && provider !== undefined && anchor.retry !== undefined && isResponsesProtocol(protocol);
       if (!showCompaction) {
@@ -244,8 +226,8 @@ export function startProviderSettingsInjection(
       if (!SAVE_LABELS.has(label)) continue;
       const provider = selectedProvider(editor, byDisplay);
       const compaction = editor.compaction?.isConnected ? compactionMode(editor.compactionDraft) : undefined;
-      if (provider !== undefined && (editor.reasoningDraft !== undefined || compaction !== undefined)) {
-        editor.pending = { provider, reasoning: editor.reasoningDraft, compaction };
+      if (provider !== undefined && compaction !== undefined) {
+        editor.pending = { provider, compaction };
       }
     }
     schedule();

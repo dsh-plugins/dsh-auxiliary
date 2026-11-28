@@ -117,7 +117,7 @@ The listener is always installed and is a pure pass-through until a complete rou
 
 **Compaction threshold**: set `engine.enabled` and `engine.thresholdRatio` in the unified form, so compaction fires automatically once context usage reaches that percentage; the threshold must stay above the retention ratio (`engine.retainRatio`, 16% by default). The engine refreshes the policy before every pressure check, so no restart is needed after saving.
 
-**Per-provider controls.** The custom provider form shows **Default reasoning effort** below **API protocol**. Editing a Responses provider also shows **Compaction engine** below **Retry policy**. **Original DSH compaction** uses the host's standard summary. **Kimi Code compaction strategy** appends a same-language handoff instruction, reusing the conversation's effective reasoning level and replaying the whole history when it fits. It keeps DSH's checkpoint storage and retention rules. **Remote compaction V2** sends a native `compaction_trigger` and replays the returned opaque item on the same provider and model. The endpoint needs to support V2. When a provider has no explicit selection, the existing auxiliary summarizer configuration still applies.
+**Per-provider controls.** Editing a Responses provider shows **Compaction engine** below **Retry policy**. **Original DSH compaction** uses the host's standard summary. **Kimi Code compaction strategy** appends a same-language handoff instruction, reusing the conversation's effective reasoning level and replaying the whole history when it fits. It keeps DSH's checkpoint storage and retention rules. **Remote compaction V2** sends a native `compaction_trigger` and replays the returned opaque item on the same provider and model. The endpoint needs to support V2. When a provider has no explicit selection, the existing auxiliary summarizer configuration still applies.
 
 ### Automatic review model
 
@@ -307,7 +307,3 @@ npm run build        # emits lib/
 ## License
 
 [LGPL-3.0](LICENSE)
-
-### GPT-6.2 Responses instruction history
-
-On verified DSH hosts `0.2.2-rc.5` and `0.2.3-alpha.2`, normal agent calls to a `gpt-6.2` Responses model (including suffixes such as `-sol` and `-astra`) use native in-history instruction updates even when a custom catalog omits the capability. The initial instruction is not moved to the top-level `instructions` field. Other model versions, transports and auxiliary calls are unchanged. A model/tool change or compaction may legitimately start a new context series; provider cache hits are not guaranteed.

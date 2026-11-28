@@ -7,8 +7,6 @@
 export const zh = {
   /** Settings nav label. */
   nav: '辅助模型',
-  providerReasoning: '默认推理强度',
-  providerReasoningInherit: '使用模型默认值',
   providerCompaction: '压缩引擎',
   providerCompactionDsh: '原始 DSH 压缩',
   providerCompactionKimi: 'Kimi Code 压缩策略',
@@ -167,8 +165,6 @@ export type AuxiliaryKey = keyof typeof zh;
 
 export const en: Record<AuxiliaryKey, string> = {
   nav: 'Auxiliary Models',
-  providerReasoning: 'Default reasoning effort',
-  providerReasoningInherit: 'Use model default',
   providerCompaction: 'Compaction engine',
   providerCompactionDsh: 'Original DSH compaction',
   providerCompactionKimi: 'Kimi Code compaction strategy',
