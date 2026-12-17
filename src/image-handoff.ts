@@ -30,26 +30,41 @@ function imageReference(attachment: ImageAttachmentRef): string {
   return `[image: ${JSON.stringify(attachment)}]`;
 }
 
+interface LegacyToolResultBlock {
+  type: 'tool-result';
+  content: readonly ContentBlock[];
+  [key: string]: unknown;
+}
+
+function legacyToolResultBlock(block: unknown): LegacyToolResultBlock | undefined {
+  if (
+    typeof block === 'object'
+    && block !== null
+    && (block as { type?: unknown }).type === 'tool-result'
+    && Array.isArray((block as { content?: unknown }).content)
+  ) {
+    return block as LegacyToolResultBlock;
+  }
+  return undefined;
+}
+
 /**
- * Rewrite one content block. Image blocks become text references; tool-result
- * blocks are recursed so an image nested inside a tool result (exactly how the
- * core `read_image` tool renders its output) is rewritten too. The adapter
- * image walk (`contentHasImage`) recurses into tool-result content, so a
- * top-level-only rewrite would leave a nested image visible to text-only
- * adapters — the failure this recursion exists to prevent.
+ * Rewrite one content block. Image blocks become text references; legacy nested
+ * tool-result blocks are recursed so nested images are rewritten too.
  */
 function rewriteBlock(block: ContentBlock): { block: ContentBlock; changed: boolean } {
   if (block.type === 'image') {
     return { block: { type: 'text', text: imageReference(block.attachment) }, changed: true };
   }
-  if (block.type === 'tool-result') {
+  const legacy = legacyToolResultBlock(block);
+  if (legacy !== undefined) {
     let changed = false;
-    const content = block.content.map((child) => {
+    const content = legacy.content.map((child) => {
       const result = rewriteBlock(child);
       if (result.changed) changed = true;
       return result.block;
     });
-    if (changed) return { block: { ...block, content }, changed: true };
+    if (changed) return { block: { ...legacy, content } as unknown as ContentBlock, changed: true };
   }
   return { block, changed: false };
 }
@@ -58,8 +73,8 @@ function rewriteBlock(block: ContentBlock): { block: ContentBlock; changed: bool
 function rewriteImages(options: GenerateOptions): GenerateOptions | undefined {
   let changed = false;
   const messages = options.messages.map((message) => {
-    // Tool-result messages share the user role; both carry image blocks.
-    if (message.role !== 'user') return message;
+    // Rewrite both user messages and first-class tool-result messages carrying image blocks.
+    if (message.role !== 'user' && message.role !== 'tool') return message;
     const content = message.content;
     if (!Array.isArray(content)) return message;
     let contentChanged = false;
@@ -70,7 +85,7 @@ function rewriteImages(options: GenerateOptions): GenerateOptions | undefined {
     });
     if (!contentChanged) return message;
     changed = true;
-    return { ...message, content: nextContent };
+    return { ...message, content: nextContent } as typeof message;
   });
   if (!changed) return undefined;
   return deepFreeze({ ...options, messages });

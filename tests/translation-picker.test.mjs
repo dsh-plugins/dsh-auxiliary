@@ -18,19 +18,18 @@ test('翻译选择器显示所有提供商，保留错误并取消迟到请求',
     dom.window.close();
   });
   let declaration;
+  dom.window.fetch ??= async () => { throw new Error('unexpected fetch in test'); };
   dom.window.__ModuleLoader__ = {
     load: (entry) => {
       declaration = entry;
     }
   };
-  dom.window.__dshLoader__ = { dshVersion: '0.2.1-rc.1' };
   dom.window.eval(
     await readFile(new URL('../lib/client.js', import.meta.url), 'utf8')
   );
-  const selector = () => null;
   const client = declaration.factory((id) =>
-    id === '@dsh-plugin/dsh-loader/client'
-      ? { ModelSelect: selector, Icon: () => null, DshMenu: () => null }
+    id === '@deepseek-ai/dsh-client-ui-primitives'
+      ? { Menu: () => null }
       : require(id)
   );
   const official = {
@@ -56,27 +55,36 @@ test('翻译选择器显示所有提供商，保留错误并取消迟到请求',
       }
     }
   });
-  let registered;
+  const slotRegistrations = [];
   const api = {
     llm: {
       models: () => models(),
       providers: async () => ({
         result: { ok: true, value: { providers: [] } }
       })
+    },
+    settings: {
+      describe: async () => ({ result: { ok: true, value: { writable: false, namespaces: [] } } })
     }
   };
   client.apply({
+    dshVersion: '0.3.0-rc.3',
     effect: (fn) => cleanups.push(fn()),
     locale: { register: () => () => {}, bind: () => (key) => key },
     get: () => ({ api }),
-    dshLoaderUi: {
-      config: {
-        registerDialog: (_owner, options) => {
-          registered = options;
-        }
-      },
-      onDomSettled: () => () => {}
+    slots: {
+      inject: (_name, cb) => cb(),
+      register: (opts, comp) => {
+        slotRegistrations.push({ opts, comp });
+        return () => {};
+      }
     }
+  });
+  assert.equal(slotRegistrations.length, 1);
+  assert.equal(slotRegistrations[0].opts.name, 'plugins.bundle.config');
+  assert.equal(slotRegistrations[0].opts.key, '@dsh-plugin/dsh-auxiliary');
+  const registered = client.createTranslationModelDialog({
+    get: () => ({ api })
   });
   assert.deepEqual(Array.from(registered.field), ['translation', 'selection']);
   const value = { provider: 'foo', model: 'example' };
@@ -89,7 +97,8 @@ test('翻译选择器显示所有提供商，保留错误并取消迟到请求',
     saving: true,
     errors: {}
   });
-  assert.equal(control.type, selector);
+  assert.equal(typeof control.type, 'function');
+  assert.equal(control.type.name, 'ModelSelect');
   assert.equal(control.props.disabled, true);
   control.props.onChange(value);
   assert.equal(changed, value);

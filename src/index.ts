@@ -9,7 +9,7 @@
  * @module dsh-auxiliary
  */
 import type { Context } from '@deepseek-ai/cordis';
-import type { HostAPI } from '@dsh-plugin/dsh-loader';
+import { ConfigStore, defaultConfigRoutePrefix, detectProfileDir, mountProtectedConfigBridge } from '@dsh-plugin/dsh-config-api/host';
 import { legacySubagentModels, officialModelIntegrations } from './compat.js';
 import { installOfficialTranslationModel } from './translation-router.js';
 import { registerConfig, runtimeConfig } from './config-template.js';
@@ -22,9 +22,7 @@ import { installTitleRouter, titleRoute } from './title-router.js';
 import { installCompactRouter } from './compact-router.js';
 import { installCompressionEngine } from './compress-engine.js';
 import { registerImagegenTool } from './imagegen-tool.js';
-import { clearDshFacade, setDshFacade, type DshFacade } from './dsh.js';
-
-type DshLoaderApi = DshFacade & Pick<HostAPI, 'config' | 'patch' | 'dshVersion'>;
+import { createPatchAPI } from './patch.js';
 
 export { Config, PLUGIN_NAME, resolvePluginConfig } from './config.js';
 export { registerVisionTool, type VisionToolOptions } from './vision-tool.js';
@@ -35,21 +33,19 @@ export { installTitleRouter, titleRoute } from './title-router.js';
 export { installCompactRouter, compactRoute } from './compact-router.js';
 export { CompressEngine, installCompressionEngine } from './compress-engine.js';
 export { registerImagegenTool } from './imagegen-tool.js';
+export { createPatchAPI, type PatchAPI, type PatchHandle, type PatchOptions } from './patch.js';
 
 /** Cordis plugin name used by loader diagnostics. */
 export const name = PLUGIN_NAME;
 
 /** Services required by `inspect_image`, compaction routing, and compression. */
-export const inject = ['dshLoader', 'llm', 'tools', 'systemPrompt', 'attachments', 'fs', 'credentials'];
+export const inject = ['llm', 'tools', 'systemPrompt', 'attachments', 'fs', 'credentials'];
 
 /** Cordis plugin entry. */
 export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
-  // 先接住 loader 门面：其余模块经 ./dsh.js 取用 dsh 的模块级符号
-  // （defineTool / deadline / credentialRef / BasicCompactionEngine ...），
-  // 因此这一步必须早于任何注册。
-  const loader = (ctx as Context & { dshLoader: DshLoaderApi }).dshLoader;
-  setDshFacade(loader);
-  ctx.effect(() => () => clearDshFacade());
+  const dshVersion = (ctx as Context & { dshVersion?: string }).dshVersion ?? '0.3.0-rc.3';
+  const owner = { effect: (fn: () => (() => void) | void) => ctx.effect(() => fn() ?? (() => {})) };
+  const patch = createPatchAPI(owner);
 
   // 在任何 reconcile 之前捕获宿主的原始 resolveModelInfo：image-handoff 启用后
   // 会包装它，给所有纯文本模型虚报图片输入能力；视觉工具的「主模型支持图片时
@@ -57,8 +53,19 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
   // 会话里反而把它隐藏掉。
   const resolveModelInfo = ctx.llm.resolveModelInfo.bind(ctx.llm);
 
-  const handle = await registerConfig(loader.config, { effect: fn => ctx.effect(() => fn() ?? (() => {})) }, Config(config), loader.dshVersion);
-  let snapshot = runtimeConfig(handle.get().value, loader.dshVersion);
+  const store = new ConfigStore(detectProfileDir(ctx as Parameters<typeof detectProfileDir>[0], { moduleUrl: import.meta.url }));
+  ctx.effect(() => () => store.dispose());
+  const prefix = defaultConfigRoutePrefix(PLUGIN_ID);
+  if (typeof ctx.inject === 'function') {
+    (ctx as unknown as { inject(names: string[], cb: (scope: Context) => void): void }).inject(['webServer'], scope => {
+      scope.effect(() => mountProtectedConfigBridge(scope as Parameters<typeof mountProtectedConfigBridge>[0], store, prefix));
+    });
+  } else if ((ctx as { get?(name: string): unknown }).get?.('webServer') !== undefined) {
+    ctx.effect(() => mountProtectedConfigBridge(ctx as Parameters<typeof mountProtectedConfigBridge>[0], store, prefix));
+  }
+
+  const handle = await registerConfig(store, owner, Config(config), dshVersion);
+  let snapshot = runtimeConfig(handle.get().value, dshVersion);
   const current = () => snapshot;
   let lastRaw: PluginConfig | undefined;
   let lastGood: ResolvedPluginConfig | undefined;
@@ -122,7 +129,7 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
     const approve = resolved().approve;
     if (approve.enabled && approve.provider !== undefined && approve.model !== undefined) {
       if (approveRouterDisposer === undefined) {
-        approveRouterDisposer = registerApproveRouter(ctx, resolved, officialModelIntegrations(loader.dshVersion).autoReview ? 'official' : 'legacy');
+        approveRouterDisposer = registerApproveRouter(ctx, resolved, officialModelIntegrations(dshVersion).autoReview ? 'official' : 'legacy');
       }
       return;
     }
@@ -137,7 +144,7 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
   };
   const reconcileSubagentRouter = (): void => {
     const subagent = resolved().subagent;
-    if (legacySubagentModels(loader.dshVersion) && subagent.enabled && subagent.provider !== undefined && subagent.model !== undefined) {
+    if (legacySubagentModels(dshVersion) && subagent.enabled && subagent.provider !== undefined && subagent.model !== undefined) {
       if (subagentRouterDisposer === undefined) {
         subagentRouterDisposer = registerSubagentRouter(ctx, resolved);
       }
@@ -194,7 +201,7 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
   }, 'dsh-auxiliary: vision tool, handoff, and approval-router lifecycle');
 
   handle.watch(({ value }) => {
-    snapshot = runtimeConfig(value, loader.dshVersion);
+    snapshot = runtimeConfig(value, dshVersion);
     reconcileVisionTool();
     reconcileHandoff();
     reconcileApproveRouter();
@@ -204,10 +211,10 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
     compressionChange = compressionChange.then(reconcileCompressionEngine).catch(error => ctx.logger.error(error));
   });
 
-  if (officialModelIntegrations(loader.dshVersion).translation) {
+  if (officialModelIntegrations(dshVersion).translation) {
     ctx.inject(['translator'], scope => {
       const translator = scope.get('translator');
-      scope.effect(() => installOfficialTranslationModel(translator, loader.patch, () => resolved().translation));
+      scope.effect(() => installOfficialTranslationModel(translator, patch, () => resolved().translation));
     });
   }
 
@@ -216,6 +223,6 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
   reconcileApproveRouter();
   reconcileSubagentRouter();
   reconcileImagegenTool();
-  ctx.effect(() => installCompactRouter(ctx, resolved, loader.patch));
+  ctx.effect(() => installCompactRouter(ctx, resolved, patch));
   await reconcileCompressionEngine();
 }

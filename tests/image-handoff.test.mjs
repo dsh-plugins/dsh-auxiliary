@@ -117,6 +117,27 @@ test('text-only route rewrites top-level and nested tool-result images immutably
   assert.equal(Object.isFrozen(h.calls[0]), true);
 });
 
+test('text-only route rewrites first-class tool-role images immutably', async () => {
+  const h = harness({ modalities: { text: ['text'] }, adapter: oneChunk });
+  const options = {
+    provider: 'mock',
+    model: 'text',
+    messages: [
+      { role: 'tool', toolCallId: 'call_1', content: [image('tool-img'), { type: 'text', text: 'kept' }], source: { kind: 'tool', callId: 'call_1' } },
+    ],
+  };
+  await collect(h.ctx.llm.stream(options));
+  assert.notStrictEqual(h.calls[0], options);
+  const toolMsg = h.calls[0].messages[0];
+  assert.equal(toolMsg.role, 'tool');
+  assert.equal(toolMsg.toolCallId, 'call_1');
+  assert.equal(toolMsg.content[0].type, 'text');
+  assert.match(toolMsg.content[0].text, /"attachmentId":"tool-img"/);
+  assert.equal(toolMsg.content[1].text, 'kept');
+  assert.equal(options.messages[0].content[0].type, 'image');
+  assert.equal(Object.isFrozen(h.calls[0]), true);
+});
+
 test('unknown input modalities use the safe text fallback', async () => {
   const h = harness({ modalities: { unknown: undefined }, adapter: oneChunk });
   await collect(h.ctx.llm.stream(request('unknown', [image('unknown')])));

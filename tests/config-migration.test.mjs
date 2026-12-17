@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { ConfigStore } from '../node_modules/@dsh-plugin/dsh-loader/dist/services/config.js';
+import { ConfigStore } from '@dsh-plugin/dsh-config-api/host';
 import { Config, resolvePluginConfig } from '../lib/config.js';
 import { registerConfig, runtimeConfig } from '../lib/config-template.js';
 

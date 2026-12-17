@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BlockAssembler, deepFreeze } from '@deepseek-ai/dsh-llm';
+import { BlockAssembler } from '@deepseek-ai/dsh-llm';
 import { deadline } from '@deepseek-ai/dsh-timeout';
-import { createPatchAPI } from '@dsh-plugin/dsh-loader/patch';
+import { createPatchAPI } from '../lib/patch.js';
 import { setDshFacade, clearDshFacade } from '../lib/dsh.js';
 import { installOfficialTranslationModel } from '../lib/translation-router.js';
 
 function fixture(t) {
-  setDshFacade({ dsh: { timeout: { deadline }, llm: { BlockAssembler } }, llm: { deepFreeze } });
+  setDshFacade({ dsh: { timeout: { deadline }, llm: { BlockAssembler } }, llm: {} });
   t.after(clearDshFacade);
   const models = new Map(['foo', 'bar'].map(provider => [provider, [{ id: 'example' }, { id: 'deepseek-flash' }]]));
   const calls = [], records = [], results = [], cache = new Map();

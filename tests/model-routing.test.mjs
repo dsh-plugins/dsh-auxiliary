@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Config, resolvePluginConfig } from '../lib/config.js';
 import { createConfigTemplate, runtimeConfig } from '../lib/config-template.js';
-import { defaultsFor } from '@dsh-plugin/dsh-loader/config';
+import { defaultsFor } from '@dsh-plugin/dsh-config-api/host';
 import { installCompactRouter } from '../lib/compact-router.js';
 import { installTitleRouter } from '../lib/title-router.js';
 import { registerApproveRouter } from '../lib/approve-router.js';

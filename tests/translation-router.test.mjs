@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createPatchAPI} from '@dsh-plugin/dsh-loader/patch';
+import {createPatchAPI} from '../lib/patch.js';
 import {installOfficialTranslationModel} from '../lib/translation-router.js';
 function fixture(){
  const calls=[],records=[],cache=new Map();let config={enabled:true,provider:'deepseek-official',model:'custom'};

@@ -153,7 +153,7 @@ async function askVision(
         { type: 'image', attachment },
         { type: 'text', text: question }
       ],
-      source: { kind: 'plugin', plugin: PLUGIN_NAME }
+      source: { kind: 'dsh-auxiliary' }
     })
   ];
   const timeout = dsh().timeout.deadline(signal, get().tool.timeoutMs, VISION_TOOL_TIMEOUT_CODE);

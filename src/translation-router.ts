@@ -1,5 +1,5 @@
 /** 为思考翻译选择已配置的模型，复用原生会话缓存、输入限制和取消流程。 */
-import type { PatchAPI, PatchHandle } from '@dsh-plugin/dsh-loader/patch';
+import type { PatchAPI, PatchHandle } from './patch.js';
 import { addAbortListener } from 'node:events';
 import { dsh, deepFreeze } from './dsh.js';
 

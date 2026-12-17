@@ -8,22 +8,32 @@ const source = await readFile(new URL('../lib/client.js',import.meta.url),'utf8'
 const delay = ms=>new Promise(resolve=>setTimeout(resolve,ms));
 for (const [version,inputTypes,reasoningLevels] of [
   ['0.1.7-alpha.2',true,true],['0.1.7-rc.1',false,true],
-  ['0.2.1-alpha.5',false,true],['0.2.1-rc.1',false,false],['0.2.2-alpha.2',false,false],
+  ['0.2.1-alpha.5',false,true],['0.2.1-rc.1',false,false],['0.2.2-alpha.2',false,false],['0.3.0-rc.3',false,false],
 ]) test(`client controls and deferred writes at ${version}`, async t=>{
-  const dom = new JSDOM(`<body><li><span>Test</span><div><div><input aria-label="Model ID test" value="old"></div><div><input aria-label="Context window test" value="4096"></div></div></li></body>`, {runScripts:'outside-only',pretendToBeVisual:true});
+  const dom = new JSDOM(`<body><li><span>Test</span><div><div><input aria-label="Model ID test" value="old"></div><div><input aria-label="Context window test" value="4096"></div></div></body>`, {runScripts:'outside-only',pretendToBeVisual:true});
   t.after(()=>dom.window.close());
-  const {window}=dom; let declaration, wake, row='old', disposed=false; const cleanups=[], writes=[], roots=new Set();
-  window.__dshLoader__={dshVersion:version}; window.__ModuleLoader__={load:value=>{declaration=value}};
+  const {window}=dom; let declaration, row='old', disposed=false; const cleanups=[], writes=[], roots=new Set();
+  const NativeObserver = window.MutationObserver;
+  window.MutationObserver = class extends NativeObserver {
+    disconnect() { disposed = true; return super.disconnect(); }
+  };
+  const wake = () => {
+    const marker = window.document.createElement('span');
+    window.document.body.appendChild(marker);
+    marker.remove();
+  };
+  window.fetch ??= async () => { throw new Error('unexpected fetch in test'); };
+  window.__ModuleLoader__={load:value=>{declaration=value}};
   window.eval(source);
   const mod=declaration.factory(id=>id==='react-dom/client'?{createRoot:host=>{
     const root={render(){},unmount(){roots.delete(root)}};roots.add(root);return root;
-  }}:id==='@dsh-plugin/dsh-loader/client'?{Icon:()=>null,DshMenu:()=>null}:require(id));
+  }}:id==='@deepseek-ai/dsh-client-ui-primitives'?{Menu:()=>null}:require(id));
   const value={providers:{test:{models:[{id:row,input:['text','image'],imageGeneration:true,reasoningEfforts:{low:'low'},reasoning:'low'}]}}};
   const api={llm:{providers:async()=>({result:{ok:true,value:{providers:[{provider:'test',displayName:'Test',settingsNs:'llm-pi-ai'}]}}})},settings:{
     describe:async()=>({result:{ok:true,value:{writable:true,namespaces:[{ns:'llm-pi-ai',revision:0,user:value,value,base:{}}]}}}),
     update:async args=>{writes.push(args);return {result:{ok:true,value:{ns:'llm-pi-ai',revision:1,user:value,value}}}},
   }};
-  mod.apply({effect:fn=>cleanups.push(fn()),locale:{register:()=>()=>{},bind:()=>key=>key},get:()=>({api}),dshLoaderUi:{config:{registerDialog(){}},onDomSettled:fn=>{wake=fn;return()=>{disposed=true}}}});
+  mod.apply({dshVersion:version,effect:fn=>cleanups.push(fn()),locale:{register:()=>()=>{},bind:()=>key=>key},get:()=>({api})});
   for(let i=0;i<100&&!window.document.querySelector('[data-dsh-aux-capabilities]');i++)await delay(10);
   assert(window.document.querySelector('[data-dsh-aux-capabilities]'),'catalog augmentation is mounted');
   assert.equal(window.document.querySelectorAll('[data-dsh-aux-image-input]').length>0,inputTypes);

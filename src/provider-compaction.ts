@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm';
-import type { HostAPI } from '@dsh-plugin/dsh-loader';
+import type { PatchAPI } from './patch.js';
 import { COMPACTION_FIELD, PROVIDER_SETTINGS, compactionMode, isResponsesProtocol, providerRow, type CompactionMode } from './provider-options.js';
 import { installResponsesCompaction, remoteCheckpoint, type RemoteCheckpoint, type RemoteCompactionCall } from './responses-compaction.js';
 import { deepFreeze } from './dsh.js';
@@ -36,7 +36,7 @@ export function providerCompactionMode(ctx: Context, provider: string): Compacti
   return compactionMode(user?.[COMPACTION_FIELD] ?? providerRow(section?.base, provider)?.[COMPACTION_FIELD]);
 }
 
-export function installProviderCompaction(ctx: Context, patch: HostAPI['patch']) {
+export function installProviderCompaction(ctx: Context, patch: PatchAPI) {
   const remote = installResponsesCompaction(ctx.llm, patch);
   const active = new WeakSet<Request>();
   const stream = (options: Request): Stream => ctx.llm.stream(options as GenerateOptions);

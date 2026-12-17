@@ -1,5 +1,5 @@
-/** 模型目录通过 loader 已适配的连接接口读写。 */
-import type { ConfigModelList } from '@dsh-plugin/dsh-loader/client';
+/** 模型目录通过连接接口读写。 */
+import type { ConfigModelList } from '@dsh-plugin/dsh-config-api/client';
 export interface SettingsNamespaceView { ns: string; value: unknown; user: unknown; base?: unknown; revision: number }
 interface RpcError { code: string; message: string; details?: unknown }
 interface RpcResponse<T> { result: { ok: true; value: T } | { ok: false; error: RpcError } }

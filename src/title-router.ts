@@ -37,7 +37,7 @@ export function titleRoute(get: () => ResolvedPluginConfig): { provider: string;
  */
 export function installTitleRouter(ctx: Context, get: () => ResolvedPluginConfig): () => void {
   return ctx.on('llm/stream', (options: GenerateOptions, next: () => AsyncIterable<StreamChunk>) => {
-    if (options.purpose !== 'session-title') return next();
+    if ((options.purpose as string | undefined) !== 'session-title') return next();
     const route = titleRoute(get);
     if (route === undefined) return next();
     if (options.provider === route.provider && options.model === route.model && options.reasoningEffort === route.reasoningEffort) { return next(); }

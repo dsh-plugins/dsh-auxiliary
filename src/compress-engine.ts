@@ -135,7 +135,7 @@ export function installCompressionEngine(ctx: Context, get: () => ResolvedPlugin
         ...input.messages,
         llm().createUserMessage({
           content: [{ type: 'text', text: this.compressPrompt }],
-          source: { kind: 'plugin', plugin: PLUGIN_NAME }
+          source: { kind: 'dsh-auxiliary' }
         })
       ];
       const assembler = new (dsh().llm.BlockAssembler)();

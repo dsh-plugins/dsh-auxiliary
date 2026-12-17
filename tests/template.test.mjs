@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {defaultsFor,validateValues} from '@dsh-plugin/dsh-loader/config';
+import {defaultsFor,validateValues} from '@dsh-plugin/dsh-config-api/host';
 import {Config} from '../lib/config.js';
 import {createConfigTemplate, runtimeConfig} from '../lib/config-template.js';
 

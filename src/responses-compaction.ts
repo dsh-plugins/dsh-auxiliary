@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { StreamChunk } from '@deepseek-ai/dsh-llm';
-import type { HostAPI } from '@dsh-plugin/dsh-loader';
+import type { PatchAPI } from './patch.js';
 import { isResponsesProtocol, recordOf } from './provider-options.js';
 
 type WireObject = Record<string, unknown>;
@@ -126,7 +126,7 @@ function readProviderEvent(call: RemoteCompactionCall, input: unknown): void {
 }
 
 /** Use pi-ai's payload/event hooks so auth, tools, media, transport and usage stay on the host adapter. */
-export function installResponsesCompaction(llm: object, patch: HostAPI['patch']) {
+export function installResponsesCompaction(llm: object, patch: PatchAPI) {
   const original = Reflect.get(llm, Symbol.for('cordis.original')) ?? llm;
   const runtime = original as LlmRegistry;
   const scope = new AsyncLocalStorage<RemoteCompactionCall>();

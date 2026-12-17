@@ -6,10 +6,9 @@
  *
  * @module dsh-auxiliary/client/ThinkingLevelSelect
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-// `Menu` 取自 dsh-loader 的包装层 `DshMenu`（单点吸收平台变化）；理由见 ModelPicker.tsx 顶部。
-import { DshMenu as Menu } from '@dsh-plugin/dsh-loader/client';
-import { Icon } from '@dsh-plugin/dsh-loader/client';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { Menu } from '@deepseek-ai/dsh-client-ui-primitives';
+import { Icon } from '@dsh-plugin/dsh-ui-components';
 import { useMenuHeightLimit } from './useMenuHeightLimit.js';
 
 /** Max menu height kept in sync with useMenuHeightLimit. */
@@ -67,7 +66,7 @@ export function ThinkingLevelSelect({
   disabled,
   label,
   emptyLabel,
-}: ThinkingLevelSelectProps): JSX.Element {
+}: ThinkingLevelSelectProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState<'bottom' | 'top'>('bottom');
   const triggerRef = useRef<HTMLButtonElement | null>(null);

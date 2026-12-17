@@ -64,6 +64,7 @@ export function registerSubagentRouter(ctx: Context, get: () => ResolvedPluginCo
 
   const disposeListener = ctx.on('agent/created', (payload) => {
     installFor(payload.agent);
+    return undefined;
   });
 
   return () => {

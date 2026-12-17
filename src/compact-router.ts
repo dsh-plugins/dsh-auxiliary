@@ -14,7 +14,7 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { GenerateOptions, StreamChunk, ReasoningEffortId } from '@deepseek-ai/dsh-llm';
 import { deepFreeze } from './dsh.js';
-import type { HostAPI } from '@dsh-plugin/dsh-loader';
+import type { PatchAPI } from './patch.js';
 import { installProviderCompaction } from './provider-compaction.js';
 import type { ResolvedPluginConfig } from './config.js';
 
@@ -30,7 +30,7 @@ export function compactRoute(get: () => ResolvedPluginConfig): { provider: strin
  * its own stream when rerouting is needed (guarded against re-entry by the
  * route match check) and delegates via `next()` otherwise.
  */
-export function installCompactRouter(ctx: Context, get: () => ResolvedPluginConfig, patch?: HostAPI['patch']): () => void {
+export function installCompactRouter(ctx: Context, get: () => ResolvedPluginConfig, patch?: PatchAPI): () => void {
   const perProvider = patch === undefined ? undefined : installProviderCompaction(ctx, patch);
   const legacy = (options: GenerateOptions, next: () => AsyncIterable<StreamChunk>): AsyncIterable<StreamChunk> => {
     if (options.purpose !== 'compaction') return next();

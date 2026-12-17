@@ -1,5 +1,5 @@
 import { legacySubagentModels, officialModelIntegrations } from './compat.js';
-import { defineConfig, validateValues, type ConfigAPI, type ConfigField, type ConfigModelValue } from '@dsh-plugin/dsh-loader/config';
+import { defineConfig, validateValues, type ConfigAPI, type ConfigField, type ConfigModelValue } from '@dsh-plugin/dsh-config-api/host';
 import { Config, DEFAULT_COMPRESS_PROMPT, PLUGIN_ID, PLUGIN_NAME, type PluginConfig } from './config.js';
 
 const routeKeys = ['vision', 'compact', 'approve', 'subagent', 'title', 'imagegen'] as const;
@@ -80,7 +80,7 @@ export function createConfigTemplate(base: PluginConfig, dshVersion?: string) {
 }
 
 /** 读取旧的提供商与模型字段，迁移后只保存模型选择器使用的 selection。 */
-export async function registerConfig(api: ConfigAPI, owner: { effect(fn: () => (() => void) | void): unknown }, base: PluginConfig, dshVersion?: string) {
+export async function registerConfig(api: Pick<ConfigAPI, 'register'>, owner: { effect(fn: () => (() => void) | void): unknown }, base: PluginConfig, dshVersion?: string) {
   const template = createConfigTemplate(base, dshVersion);
   const legacyFields: ConfigField[] = ['provider', 'model', 'reasoningEffort'].map(key => ({
     type: 'text', key, label: key, default: '', visibleWhen: { path: ['tool', 'enabled'], equals: null },

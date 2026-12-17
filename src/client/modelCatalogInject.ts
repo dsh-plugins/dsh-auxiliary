@@ -46,9 +46,9 @@ import { legacyModelEditors } from '../compat.js';
 import type { IApiClient } from './api.js';
 import type { AuxiliaryKey } from './locales.js';
 type Translate = (key: AuxiliaryKey) => string;
-// 图标改用 dsh-loader 的策划集：意图命名（Edit / Add / Delete），fill 为
+// 图标使用 @dsh-plugin/dsh-ui-components 策划集：意图命名（Edit / Add / Delete），fill 为
 // currentColor 因而自动跟随 shell 主题，且不再依赖具体的官方图标导出名。
-import { Icon } from '@dsh-plugin/dsh-loader/client';
+import { Icon } from '@dsh-plugin/dsh-ui-components';
 import * as React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 const reactRoots = new Map<HTMLElement, Root>();
@@ -1211,15 +1211,12 @@ export function startModelCatalogInjection(
   api: IApiClient,
   t: Translate,
   /**
-   * dsh-loader 的 DOM-settled 订阅原语。
+   * 共享的 DOM-settled 订阅原语。
    *
    * 本注入点的**宿主识别本身就是业务逻辑**（按 aria-label 跨卡片关联 provider
    * directory、去抖重读 settings、还要监听受控输入的 input 事件），因此不适合
-   * 表达成 `ui.mount` 的锚点——硬套只会把两百行识别逻辑塞进 AnchorSpec.find()。
-   * 但「整文档 MutationObserver + rAF 合流」这一段是与其他插件重复的样板，交给
-   * 引擎即可：`onDomSettled` 复用同一个 observer 与同一帧，本插件只保留 sweep。
-   *
-   * 省略时退回自建 observer（loader 缺席的降级路径）。
+   * 表达成声明式锚点。但「整文档 MutationObserver + rAF 合流」这一段可由调用方
+   * 共享给同插件多个注入器复用；省略时退回自建 observer。
    */
   onDomSettled?: (listener: () => void) => () => void,
   editors = legacyModelEditors(),
@@ -1324,8 +1321,7 @@ export function startModelCatalogInjection(
   };
 
   refreshEntries();
-  // DOM 变动的观察与合流交给 dsh-loader 的引擎（与其余插件共用同一个
-  // MutationObserver）；缺席时才自建一个。
+  // 复用外部传入的 DOM-settled 合流观察器；缺席时才自建一个。
   let stopObserving: () => void;
   if (onDomSettled !== undefined) {
     stopObserving = onDomSettled(schedule);
