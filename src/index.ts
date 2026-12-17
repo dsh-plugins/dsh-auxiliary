@@ -10,7 +10,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis';
 import { ConfigStore, defaultConfigRoutePrefix, detectProfileDir, mountProtectedConfigBridge } from '@dsh-plugin/dsh-config-api/host';
-import { legacySubagentModels, officialModelIntegrations } from './compat.js';
+import { legacySubagentModels, officialModelIntegrations, readDshVersion } from './compat.js';
 import { installOfficialTranslationModel } from './translation-router.js';
 import { registerConfig, runtimeConfig } from './config-template.js';
 import { Config, PLUGIN_ID, PLUGIN_NAME, resolvePluginConfig, type PluginConfig, type ResolvedPluginConfig } from './config.js';
@@ -43,7 +43,7 @@ export const inject = ['llm', 'tools', 'systemPrompt', 'attachments', 'fs', 'cre
 
 /** Cordis plugin entry. */
 export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
-  const dshVersion = (ctx as Context & { dshVersion?: string }).dshVersion ?? '0.3.0-rc.3';
+  const dshVersion = readDshVersion(ctx);
   const owner = { effect: (fn: () => (() => void) | void) => ctx.effect(() => fn() ?? (() => {})) };
   const patch = createPatchAPI(owner);
 

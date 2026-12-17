@@ -9,7 +9,7 @@ import type { IApiClient } from './api.js';
 import { en, zh, type AuxiliaryKey } from './locales.js';
 import { startModelCatalogInjection } from './modelCatalogInject.js';
 import { startProviderSettingsInjection } from './providerSettingsInject.js';
-import { legacyModelEditors, officialModelIntegrations } from '../compat.js';
+import { legacyModelEditors, officialModelIntegrations, readDshVersion } from '../compat.js';
 
 export { createTranslationModelDialog } from './translation-model.js';
 
@@ -65,7 +65,7 @@ function createDomSettled(): (listener: () => void) => () => void {
 
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register('dsh-auxiliary', { zh, en }));
-  const dshVersion = ctx.dshVersion ?? '0.3.0-rc.3';
+  const dshVersion = readDshVersion(ctx);
   const editors = legacyModelEditors(dshVersion);
   const configCtx: ClientConfigContextLike = {
     get: (key) => ctx.get(key),

@@ -18,3 +18,18 @@ for (const [version,autoReview,translation] of [
   ['0.2.1-rc.1',true,true],['0.2.1-rc.1+build',true,true],['0.2.1-rc.5',true,true],
   ['0.2.2-alpha.2',true,true],[undefined,false,false],['bad',false,false],
 ]) test(`official integrations: ${version}`,()=>assert.deepEqual(officialModelIntegrations(version),{autoReview,translation}));
+
+import { readDshVersion } from '../lib/compat.js';
+test('readDshVersion avoids triggering strict-inject Proxy errors on Cordis contexts', () => {
+  const strictProxy = new Proxy({}, {
+    get(_target, prop) {
+      if (prop === 'dshVersion') throw new Error('cannot get property "dshVersion" without inject');
+      return undefined;
+    },
+  });
+  assert.equal(readDshVersion(strictProxy), '0.3.0-rc.3');
+  assert.equal(readDshVersion({ get: (name) => (name === 'dshVersion' ? '0.2.1' : undefined) }), '0.2.1');
+  assert.equal(readDshVersion({ get: () => ({ api: {} }), dshVersion: '0.2.2' }), '0.2.2');
+  assert.equal(readDshVersion({ get: () => ({ api: {} }) }), '0.3.0-rc.3');
+  assert.equal(readDshVersion(undefined), '0.3.0-rc.3');
+});

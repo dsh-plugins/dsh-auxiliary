@@ -37,3 +37,18 @@ export function officialModelIntegrations(version?: string): { autoReview: boole
   };
   return { autoReview: atLeast(1, 7, 2), translation: atLeast(2, 1, 1) };
 }
+
+/**
+ * 读取宿主 DSH 版本号而不触发 Cordis 4 的 strict-inject 属性代理校验。
+ */
+export function readDshVersion(ctx: unknown, fallback = '0.3.0-rc.3'): string {
+  if (!ctx || typeof ctx !== 'object') return fallback;
+  const record = ctx as { get?(name: string): unknown; dshVersion?: unknown };
+  const fromService = typeof record.get === 'function' ? record.get('dshVersion') : undefined;
+  if (typeof fromService === 'string' && fromService.length > 0) return fromService;
+  if (Object.prototype.hasOwnProperty.call(record, 'dshVersion')) {
+    const own = record.dshVersion;
+    if (typeof own === 'string' && own.length > 0) return own;
+  }
+  return fallback;
+}
