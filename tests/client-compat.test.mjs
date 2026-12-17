@@ -42,8 +42,11 @@ for (const [version,inputTypes,reasoningLevels] of [
   // Renaming a saved row carries plugin-owned flags, but must leave official fields alone.
   const input=window.document.querySelector('[aria-label="Model ID test"]'); input.value='renamed';
   window.document.querySelector('[data-dsh-aux-capabilities]').remove(); wake(); await delay(30);
-  value.providers.test.models[0].id='renamed'; wake(); await delay(220);
-  window.document.querySelector('li').remove(); wake(); await delay(950);
+  value.providers.test.models[0].id='renamed'; wake(); await delay(300);
+  const expected = 1 + Number(inputTypes) + Number(reasoningLevels);
+  window.document.querySelector('li').remove(); wake();
+  for(let i=0;i<60&&writes.length<expected;i++)await delay(50);
+  await delay(100);
   for(const {patch} of writes) {
     const model=patch.providers.test.models[0];
     if(!inputTypes)assert.equal(Object.hasOwn(model,'input'),true,'full row preserves host value');
