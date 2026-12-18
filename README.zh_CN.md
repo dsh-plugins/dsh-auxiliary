@@ -112,7 +112,7 @@ compact:
 
 **压缩引擎**（可选）：`engine.enabled: true` 会用 `BasicCompactionEngine` 子类替换默认压缩后端，以显式的上下文压缩指令驱动摘要（见 `engine.compressPrompt`）。它复用 compact 路由，不增加第三条模型路由；与 `@deepseek-ai/dsh-compaction-basic` 互斥——插件检测到冲突会跳过引擎并告警。
 
-**压缩阈值**：在统一表单中设置 `engine.enabled` 和 `engine.thresholdRatio`，上下文使用率达到该比例后自动触发压缩；阈值必须高于保留比例（`engine.retainRatio`，默认 16%）。引擎会在每次压缩检查前读取最新配置，因此保存后无需重启。
+**压缩阈值**：在统一表单中设置 `engine.enabled` 和 `engine.thresholdRatio`，上下文使用率达到该比例后自动触发压缩；实际阈值同时受 `上下文窗口 - 输出预留 - engine.headroomTokens`（默认 `65536`，中小窗口模型可调低，设为 `0` 不额外扣减）封顶，且必须高于保留比例（`engine.retainRatio`，默认 16%）。引擎会在保存配置后及每次压缩检查前同步最新配置，无需重启。
 
 **按提供方配置。** 编辑 Responses 提供方时，「重试策略」下方显示「压缩引擎」。原始 DSH 压缩使用宿主摘要策略。Kimi Code 压缩策略沿用会话推理档位，在预算允许时重放完整历史并追加同语言交接指令，使用 DSH 的检查点存储和保留规则。远程压缩 V2 发送原生 `compaction_trigger`，在同一提供方和模型的请求中重放服务端返回的不透明压缩项，需要端点支持 V2。提供方没有显式选择时，继续使用现有的辅助摘要配置。
 
@@ -250,6 +250,7 @@ harness 的 LLM 抽象只处理文本，因此生图直接对话提供商的 **O
     engine:
       enabled: false                       # 可选压缩引擎（与 dsh-compaction-basic 互斥）
       thresholdRatio: 0.8
+      headroomTokens: 65536
       retainRatio: 0.16
       maxTokens: 8192
       compactionRetries: 1

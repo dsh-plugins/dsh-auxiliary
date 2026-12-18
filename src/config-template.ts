@@ -1,6 +1,6 @@
 import { legacySubagentModels, officialModelIntegrations } from './compat.js';
 import { defineConfig, validateValues, type ConfigAPI, type ConfigField, type ConfigModelValue } from '@dsh-plugin/dsh-config-api/host';
-import { Config, DEFAULT_COMPRESS_PROMPT, PLUGIN_ID, PLUGIN_NAME, type PluginConfig } from './config.js';
+import { Config, DEFAULT_COMPRESS_PROMPT, DEFAULT_ENGINE_HEADROOM_TOKENS, PLUGIN_ID, PLUGIN_NAME, type PluginConfig } from './config.js';
 
 const routeKeys = ['vision', 'compact', 'approve', 'subagent', 'title', 'imagegen'] as const;
 type RouteKey = typeof routeKeys[number];
@@ -69,6 +69,14 @@ export function createConfigTemplate(base: PluginConfig, dshVersion?: string) {
     object('engine', '压缩引擎', [
       { type: 'boolean', key: 'enabled', label: '启用', default: false },
       { type: 'number', key: 'thresholdRatio', label: '触发比例', default: 0.8, min: 0.01, max: 0.99 },
+      {
+        type: 'number',
+        key: 'headroomTokens',
+        label: '预留余量（Tokens）',
+        default: DEFAULT_ENGINE_HEADROOM_TOKENS,
+        min: 0,
+        description: '压缩阈值除受触发比例限制外，还会受「上下文窗口 − 输出预留 − 预留余量」封顶；默认 65536，中小窗口模型可调低（如 16384 或 8192，0 表示不额外扣减）。',
+      },
       { type: 'number', key: 'retainRatio', label: '保留比例', default: 0.16, min: 0.01, max: 0.99, description: '必须小于触发比例。' },
       { type: 'number', key: 'maxTokens', label: '输出上限', default: 8192, min: 1 },
       { type: 'number', key: 'compactionRetries', label: '压缩重试', default: 1, min: 0 },

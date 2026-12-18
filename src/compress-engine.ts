@@ -12,11 +12,11 @@
  * @module dsh-auxiliary/compress-engine
  */
 import type { Context, Fiber } from '@deepseek-ai/cordis';
-import type { ResolvedConfig } from '@deepseek-ai/dsh-compaction-basic';
+import type { BasicCompactionEngine, ResolvedConfig } from '@deepseek-ai/dsh-compaction-basic';
 import type { CompactionResult, CompactionTrigger } from '@deepseek-ai/dsh-compaction';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { ContentBlock, Message, TokenUsage, ToolSchema } from '@deepseek-ai/dsh-llm';
-import { dsh, llm } from './dsh.js';
+import { deepFreeze, dsh, llm } from './dsh.js';
 import { PLUGIN_NAME } from './config.js';
 import { compactRoute } from './compact-router.js';
 import { providerCompactionMode } from './provider-compaction.js';
@@ -63,6 +63,7 @@ function finishError(finish: { kind: string; failure?: { message: string; code: 
 
 /** 已安装的压缩引擎对调用方提供按需压缩入口。 */
 export interface CompressEngine {
+  syncConfig?(): void;
   compactIfNeeded(agent: Agent, trigger: CompactionTrigger, signal: AbortSignal): Promise<CompactionResult | null>;
 }
 
@@ -80,35 +81,33 @@ export function installCompressionEngine(ctx: Context, get: () => ResolvedPlugin
     return undefined;
   }
   const Base = dsh().compaction.BasicCompactionEngine;
-  let activeEngine: CompressEngine | undefined;
 
   class CompressEngineImpl extends Base {
-    private readonly compressPrompt: string;
-
     constructor(scope: Context) {
       const engine = get().engine;
       super(scope, {
         thresholdRatio: engine.thresholdRatio,
+        headroomTokens: engine.headroomTokens,
         retainRatio: engine.retainRatio,
         maxTokens: engine.maxTokens,
         compactionRetries: engine.compactionRetries,
         maxOverflowRetries: engine.maxOverflowRetries,
         auto: engine.auto,
       });
-      this.compressPrompt = engine.compressPrompt;
     }
 
-    private syncEngineConfig(): void {
+    syncEngineConfig(): void {
       const engine = get().engine;
       // 宿主还会使用自身解析出的策略字段，例如计算压力阈值所需的 headroomTokens。
-      const next: ResolvedConfig = {
+      const next: ResolvedConfig = deepFreeze({
         ...this.config,
         thresholdRatio: engine.thresholdRatio,
+        headroomTokens: engine.headroomTokens,
         retainRatio: engine.retainRatio,
         maxTokens: engine.maxTokens,
         compactionRetries: engine.compactionRetries,
         maxOverflowRetries: engine.maxOverflowRetries,
-      };
+      });
       this.config = next;
     }
 
@@ -121,7 +120,18 @@ export function installCompressionEngine(ctx: Context, get: () => ResolvedPlugin
       return super.compactIfNeeded(agent, trigger, signal);
     }
 
+    compactRegion(...args: Parameters<BasicCompactionEngine['compactRegion']>): ReturnType<BasicCompactionEngine['compactRegion']> {
+      this.syncEngineConfig();
+      return super.compactRegion(...args);
+    }
+
+    compactNow(...args: Parameters<BasicCompactionEngine['compactNow']>): ReturnType<BasicCompactionEngine['compactNow']> {
+      this.syncEngineConfig();
+      return super.compactNow(...args);
+    }
+
     protected async summarize(input: CompressInput, agent: Agent, signal?: AbortSignal): Promise<CompressResult> {
+      this.syncEngineConfig();
       const provider = agent.session.requestHeader()?.config.provider ?? agent.options.provider;
       if (provider !== undefined && providerCompactionMode(this.ctx, provider) !== undefined) {
         return super.summarize(input, agent, signal);
@@ -131,10 +141,11 @@ export function installCompressionEngine(ctx: Context, get: () => ResolvedPlugin
         // No auxiliary route: keep the stock behavior untouched.
         return super.summarize(input, agent, signal);
       }
+      const compressPrompt = get().engine.compressPrompt;
       const messages = [
         ...input.messages,
         llm().createUserMessage({
-          content: [{ type: 'text', text: this.compressPrompt }],
+          content: [{ type: 'text', text: compressPrompt }],
           source: { kind: 'dsh-auxiliary' }
         })
       ];
@@ -172,6 +183,8 @@ export function installCompressionEngine(ctx: Context, get: () => ResolvedPlugin
     }
   }
 
+  let activeEngine: CompressEngineImpl | undefined;
+
   const fiber = ctx.plugin(class AuxiliaryCompression {
     static inject = Base.inject;
 
@@ -187,6 +200,9 @@ export function installCompressionEngine(ctx: Context, get: () => ResolvedPlugin
   });
   return {
     dispose: fiber.dispose,
+    syncConfig() {
+      activeEngine?.syncEngineConfig();
+    },
     async compactIfNeeded(agent, trigger, signal) {
       await fiber.await();
       if (activeEngine === undefined) {

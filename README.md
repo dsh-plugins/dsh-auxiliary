@@ -115,7 +115,7 @@ The listener is always installed and is a pure pass-through until a complete rou
 
 **Compression engine** *(optional)*: `engine.enabled: true` replaces the stock compaction backend with a `BasicCompactionEngine` subclass that drives summarization with an explicit context-compression instruction (see `engine.compressPrompt`). It reuses the compact route and adds no third model route. It is mutually exclusive with `@deepseek-ai/dsh-compaction-basic` — the plugin detects the conflict and skips the engine with a warning.
 
-**Compaction threshold**: set `engine.enabled` and `engine.thresholdRatio` in the unified form, so compaction fires automatically once context usage reaches that percentage; the threshold must stay above the retention ratio (`engine.retainRatio`, 16% by default). The engine refreshes the policy before every pressure check, so no restart is needed after saving.
+**Compaction threshold**: set `engine.enabled` and `engine.thresholdRatio` in the unified form, so compaction fires automatically once context usage reaches that percentage. The effective threshold is also capped by `contextWindow - reservedMaxTokens - engine.headroomTokens` (`65536` by default; lower it or set `0` for smaller-window models) and must stay above the retention ratio (`engine.retainRatio`, 16% by default). The engine refreshes the policy on config save and before every pressure check, so no restart is needed.
 
 **Per-provider controls.** Editing a Responses provider shows **Compaction engine** below **Retry policy**. **Original DSH compaction** uses the host's standard summary. **Kimi Code compaction strategy** appends a same-language handoff instruction, reusing the conversation's effective reasoning level and replaying the whole history when it fits. It keeps DSH's checkpoint storage and retention rules. **Remote compaction V2** sends a native `compaction_trigger` and replays the returned opaque item on the same provider and model. The endpoint needs to support V2. When a provider has no explicit selection, the existing auxiliary summarizer configuration still applies.
 
@@ -253,6 +253,7 @@ The Cordis row below can seed initial defaults. Subsequent changes use config-ap
     engine:
       enabled: false                       # optional compression engine (mutually exclusive with dsh-compaction-basic)
       thresholdRatio: 0.8
+      headroomTokens: 65536
       retainRatio: 0.16
       maxTokens: 8192
       compactionRetries: 1

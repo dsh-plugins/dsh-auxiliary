@@ -33,6 +33,7 @@
     engine:
       enabled: false
       thresholdRatio: 0.8
+      headroomTokens: 65536
       retainRatio: 0.16
 ```
 

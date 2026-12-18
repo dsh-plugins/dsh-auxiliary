@@ -171,17 +171,30 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
   };
 
   let compressionEngine: ReturnType<typeof installCompressionEngine>;
+  let compressionEngineAuto: boolean | undefined;
   let compressionChange = Promise.resolve();
   let unloading = false;
   const reconcileCompressionEngine = async (): Promise<void> => {
     if (unloading) {
       return;
     }
-    if (resolved().engine.enabled) {
-      compressionEngine ??= installCompressionEngine(ctx, resolved);
+    const engine = resolved().engine;
+    if (engine.enabled) {
+      if (compressionEngine !== undefined && compressionEngineAuto !== engine.auto) {
+        await compressionEngine.dispose();
+        compressionEngine = undefined;
+        compressionEngineAuto = undefined;
+      }
+      if (compressionEngine === undefined) {
+        compressionEngine = installCompressionEngine(ctx, resolved);
+        compressionEngineAuto = compressionEngine === undefined ? undefined : engine.auto;
+      } else {
+        compressionEngine.syncConfig?.();
+      }
     } else if (compressionEngine !== undefined) {
       await compressionEngine.dispose();
       compressionEngine = undefined;
+      compressionEngineAuto = undefined;
     }
   };
 

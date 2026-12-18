@@ -28,6 +28,7 @@ export const DEFAULT_VISION_MAX_TOKENS = 4096;
 export const DEFAULT_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const DEFAULT_VISION_TOOL_TIMEOUT_MS = 120000;
 export const DEFAULT_ENGINE_MAX_TOKENS = 8192;
+export const DEFAULT_ENGINE_HEADROOM_TOKENS = 65536;
 
 /** The default compression instruction used by the optional engine. */
 export const DEFAULT_COMPRESS_PROMPT = [
@@ -99,6 +100,7 @@ const Config = z.object({
   engine: z.object({
     enabled: z.boolean().default(false),
     thresholdRatio: z.number().step(0.01).min(0.01).max(0.99).default(0.8),
+    headroomTokens: z.number().step(1).min(0).default(DEFAULT_ENGINE_HEADROOM_TOKENS),
     retainRatio: z.number().step(0.01).min(0.01).max(0.99).default(0.16),
     maxTokens: z.number().step(1).min(1).default(DEFAULT_ENGINE_MAX_TOKENS),
     compactionRetries: z.number().step(1).min(0).default(1),
@@ -177,6 +179,7 @@ export interface ResolvedImagegenConfig {
 export interface ResolvedEngineConfig {
   readonly enabled: boolean;
   readonly thresholdRatio: number;
+  readonly headroomTokens: number;
   readonly retainRatio: number;
   readonly maxTokens: number;
   readonly compactionRetries: number;
@@ -246,6 +249,10 @@ export function resolvePluginConfig(config: PluginConfig): ResolvedPluginConfig 
   }
 
   const thresholdRatio = engine.thresholdRatio ?? 0.8;
+  const headroomTokens = engine.headroomTokens ?? DEFAULT_ENGINE_HEADROOM_TOKENS;
+  if (!Number.isInteger(headroomTokens) || headroomTokens < 0) {
+    throw new Error('dsh-auxiliary: engine.headroomTokens must be a non-negative integer');
+  }
   const retainRatio = engine.retainRatio ?? 0.16;
   if (retainRatio >= thresholdRatio) {
     throw new Error('dsh-auxiliary: engine.retainRatio must be less than engine.thresholdRatio');
@@ -299,6 +306,7 @@ export function resolvePluginConfig(config: PluginConfig): ResolvedPluginConfig 
     engine: {
       enabled: engine.enabled ?? false,
       thresholdRatio,
+      headroomTokens,
       retainRatio,
       maxTokens: engine.maxTokens ?? DEFAULT_ENGINE_MAX_TOKENS,
       compactionRetries: engine.compactionRetries ?? 1,
