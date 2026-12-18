@@ -6,19 +6,20 @@ import {
   type ConfigModelList,
   type ConfigModelValue,
 } from '@dsh-plugin/dsh-config-api/client';
-import type { IApiClient } from './api.js';
+import { createApiClient, type ClientApiContext } from './api.js';
 
 export type ConfigDialogDefinition<T = ConfigModelValue | null> = Omit<ConfigDialogOptions<T>, 'configId'> & {
   configId?: string;
 };
 
 /** 翻译模型沿用宿主的提供商目录，推理设置由翻译调用统一处理。 */
-export function createTranslationModelDialog(ctx: {
-  get(name: 'connection'): { api: IApiClient };
-}): ConfigDialogDefinition<ConfigModelValue | null> {
+export function createTranslationModelDialog(
+  ctx: ClientApiContext,
+): ConfigDialogDefinition<ConfigModelValue | null> {
+  const api = createApiClient(ctx);
   const loadModels = async (signal: AbortSignal): Promise<ConfigModelList> => {
     signal.throwIfAborted();
-    const response = await ctx.get('connection').api.llm.models({});
+    const response = await api.llm.models({});
     signal.throwIfAborted();
     if (!response.result.ok) {
       throw new Error(response.result.error.message);

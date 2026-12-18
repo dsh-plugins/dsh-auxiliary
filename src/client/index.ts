@@ -5,7 +5,7 @@ import {
   type ClientSlotsLike,
 } from '@dsh-plugin/dsh-config-api/client';
 import { createTranslationModelDialog } from './translation-model.js';
-import type { IApiClient } from './api.js';
+import { createApiClient, type ClientApiContext } from './api.js';
 import { en, zh, type AuxiliaryKey } from './locales.js';
 import { startModelCatalogInjection } from './modelCatalogInject.js';
 import { startProviderSettingsInjection } from './providerSettingsInject.js';
@@ -14,15 +14,14 @@ import { legacyModelEditors, officialModelIntegrations, readDshVersion } from '.
 export { createTranslationModelDialog } from './translation-model.js';
 
 export const name = '@dsh-plugin/dsh-auxiliary';
-export const inject = ['locale', 'connection', 'slots'];
+export const inject = ['locale', 'slots'];
 
-interface ClientContext {
+interface ClientContext extends ClientApiContext {
   dshVersion?: string;
   effect(fn: () => void | (() => void)): unknown;
   locale: { register(id: string, dictionaries: unknown): () => void; bind(id: string): (key: AuxiliaryKey) => string };
   slots?: ClientSlotsLike;
   get(name: string): unknown;
-  inject?(names: string[], callback: (scope: ClientConfigContextLike) => unknown): unknown;
 }
 
 function createDomSettled(): (listener: () => void) => () => void {
@@ -67,22 +66,25 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register('dsh-auxiliary', { zh, en }));
   const dshVersion = readDshVersion(ctx);
   const editors = legacyModelEditors(dshVersion);
+  const slots = Object.prototype.hasOwnProperty.call(ctx, 'slots')
+    ? ctx.slots
+    : (ctx.get('slots') as ClientSlotsLike | undefined);
   const configCtx: ClientConfigContextLike = {
     get: (key) => ctx.get(key),
     effect: (fn) => ctx.effect(() => fn() ?? (() => {})),
-    ...(ctx.slots === undefined ? {} : { slots: ctx.slots }),
+    ...(slots === undefined ? {} : { slots }),
     ...(typeof ctx.inject === 'function' ? { inject: ctx.inject.bind(ctx) } : {}),
   };
   const mountedConfig = mountPluginConfig(configCtx, {
     id: 'dsh-auxiliary',
     packageName: name,
     ...(officialModelIntegrations(dshVersion).translation
-      ? { dialogs: [createTranslationModelDialog(ctx as { get(name: 'connection'): { api: IApiClient } })] }
+      ? { dialogs: [createTranslationModelDialog(ctx)] }
       : {}),
   });
   ctx.effect(() => () => mountedConfig.dispose());
   const t = ctx.locale.bind('dsh-auxiliary');
-  const api = (ctx.get('connection') as { api: IApiClient }).api;
+  const api = createApiClient(ctx);
   ctx.effect(() => {
     const onDomSettled = createDomSettled();
     const stopCatalog = startModelCatalogInjection(api, t, onDomSettled, editors);
