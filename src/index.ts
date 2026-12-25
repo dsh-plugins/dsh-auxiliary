@@ -1,24 +1,22 @@
 /**
- * dsh-auxiliary — auxiliary models for DeepSeek Harness.
+ * dsh-auxiliary — vision, image-generation, and compaction auxiliaries for DeepSeek Harness.
  *
- * Exposes the `inspect_image` tool through an already-configured vision-capable
- * provider/model pair, reroutes compaction summaries to a dedicated auxiliary
- * pair, and optionally replaces the compaction backend with an explicit
- * compression engine.
+ * Exposes the `inspect_image` / `describe_image` tools through an already-configured
+ * vision-capable provider/model pair, `generate_image` for auxiliary image generation,
+ * reroutes compaction summaries to a dedicated auxiliary pair, and optionally replaces
+ * the compaction backend with an explicit compression engine.
+ *
+ * Title, translation, timeline, and auto-review model selection are now built into
+ * DSH 0.4.0-alpha.1 (`@deepseek-ai/dsh-auxiliary-model`).
  *
  * @module dsh-auxiliary
  */
 import type { Context } from '@deepseek-ai/cordis';
 import { ConfigStore, defaultConfigRoutePrefix, detectProfileDir, mountProtectedConfigBridge } from '@dsh-plugin/dsh-config-api/host';
-import { legacySubagentModels, officialModelIntegrations, readDshVersion } from './compat.js';
-import { installOfficialTranslationModel } from './translation-router.js';
 import { registerConfig, runtimeConfig } from './config-template.js';
 import { Config, PLUGIN_ID, PLUGIN_NAME, resolvePluginConfig, type PluginConfig, type ResolvedPluginConfig } from './config.js';
 import { registerVisionTool } from './vision-tool.js';
 import { registerImageHandoff } from './image-handoff.js';
-import { registerApproveRouter } from './approve-router.js';
-import { registerSubagentRouter } from './subagent-router.js';
-import { installTitleRouter, titleRoute } from './title-router.js';
 import { installCompactRouter } from './compact-router.js';
 import { installCompressionEngine } from './compress-engine.js';
 import { registerImagegenTool } from './imagegen-tool.js';
@@ -27,23 +25,19 @@ import { createPatchAPI } from './patch.js';
 export { Config, PLUGIN_NAME, resolvePluginConfig } from './config.js';
 export { registerVisionTool, type VisionToolOptions } from './vision-tool.js';
 export { registerImageHandoff } from './image-handoff.js';
-export { registerApproveRouter, isApproveReviewCall } from './approve-router.js';
-export { registerSubagentRouter } from './subagent-router.js';
-export { installTitleRouter, titleRoute } from './title-router.js';
 export { installCompactRouter, compactRoute } from './compact-router.js';
-export { CompressEngine, installCompressionEngine } from './compress-engine.js';
+export { type CompressEngine, installCompressionEngine } from './compress-engine.js';
 export { registerImagegenTool } from './imagegen-tool.js';
 export { createPatchAPI, type PatchAPI, type PatchHandle, type PatchOptions } from './patch.js';
 
 /** Cordis plugin name used by loader diagnostics. */
 export const name = PLUGIN_NAME;
 
-/** Services required by `inspect_image`, compaction routing, and compression. */
+/** Services required by `inspect_image`, image generation, and compaction routing. */
 export const inject = ['llm', 'tools', 'systemPrompt', 'attachments', 'fs', 'credentials'];
 
 /** Cordis plugin entry. */
 export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
-  const dshVersion = readDshVersion(ctx);
   const owner = { effect: (fn: () => (() => void) | void) => ctx.effect(() => fn() ?? (() => {})) };
   const patch = createPatchAPI(owner);
 
@@ -64,8 +58,8 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
     ctx.effect(() => mountProtectedConfigBridge(ctx as Parameters<typeof mountProtectedConfigBridge>[0], store, prefix));
   }
 
-  const handle = await registerConfig(store, owner, Config(config), dshVersion);
-  let snapshot = runtimeConfig(handle.get().value, dshVersion);
+  const handle = await registerConfig(store, owner, Config(config));
+  let snapshot = runtimeConfig(handle.get().value);
   const current = () => snapshot;
   let lastRaw: PluginConfig | undefined;
   let lastGood: ResolvedPluginConfig | undefined;
@@ -119,40 +113,6 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
     disposeHandoff();
   };
 
-  let approveRouterDisposer: (() => void) | undefined;
-  const disposeApproveRouter = (): void => {
-    const disposer = approveRouterDisposer;
-    approveRouterDisposer = undefined;
-    disposer?.();
-  };
-  const reconcileApproveRouter = (): void => {
-    const approve = resolved().approve;
-    if (approve.enabled && approve.provider !== undefined && approve.model !== undefined) {
-      if (approveRouterDisposer === undefined) {
-        approveRouterDisposer = registerApproveRouter(ctx, resolved, officialModelIntegrations(dshVersion).autoReview ? 'official' : 'legacy');
-      }
-      return;
-    }
-    disposeApproveRouter();
-  };
-
-  let subagentRouterDisposer: (() => void) | undefined;
-  const disposeSubagentRouter = (): void => {
-    const disposer = subagentRouterDisposer;
-    subagentRouterDisposer = undefined;
-    disposer?.();
-  };
-  const reconcileSubagentRouter = (): void => {
-    const subagent = resolved().subagent;
-    if (legacySubagentModels(dshVersion) && subagent.enabled && subagent.provider !== undefined && subagent.model !== undefined) {
-      if (subagentRouterDisposer === undefined) {
-        subagentRouterDisposer = registerSubagentRouter(ctx, resolved);
-      }
-      return;
-    }
-    disposeSubagentRouter();
-  };
-
   let imagegenToolDisposer: (() => void) | undefined;
   const disposeImagegenTool = (): void => {
     const disposer = imagegenToolDisposer;
@@ -198,43 +158,25 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
     }
   };
 
-  // The title router mirrors the compaction router: always installed, but a
-  // pure pass-through until a complete route is configured.
-  const disposeTitleRouter = installTitleRouter(ctx, resolved);
-
   ctx.effect(() => () => {
     unloading = true;
     disposeVisionTool();
     disposeHandoff();
-    disposeApproveRouter();
-    disposeSubagentRouter();
     disposeImagegenTool();
-    disposeTitleRouter();
     return compressionChange;
-  }, 'dsh-auxiliary: vision tool, handoff, and approval-router lifecycle');
+  }, 'dsh-auxiliary: vision tool, handoff, imagegen, and compression lifecycle');
 
   handle.watch(({ value }) => {
-    snapshot = runtimeConfig(value, dshVersion);
+    snapshot = runtimeConfig(value);
     reconcileVisionTool();
     reconcileHandoff();
-    reconcileApproveRouter();
-    reconcileSubagentRouter();
     reconcileImagegenTool();
     // Cordis 会等待旧引擎的使用方卸载，重新启用时必须等它释放 compaction。
     compressionChange = compressionChange.then(reconcileCompressionEngine).catch(error => ctx.logger.error(error));
   });
 
-  if (officialModelIntegrations(dshVersion).translation) {
-    ctx.inject(['translator'], scope => {
-      const translator = scope.get('translator');
-      scope.effect(() => installOfficialTranslationModel(translator, patch, () => resolved().translation));
-    });
-  }
-
   reconcileVisionTool();
   reconcileHandoff();
-  reconcileApproveRouter();
-  reconcileSubagentRouter();
   reconcileImagegenTool();
   ctx.effect(() => installCompactRouter(ctx, resolved, patch));
   await reconcileCompressionEngine();

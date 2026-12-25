@@ -4,20 +4,15 @@ import {
   type ClientConfigContextLike,
   type ClientSlotsLike,
 } from '@dsh-plugin/dsh-config-api/client';
-import { createTranslationModelDialog } from './translation-model.js';
 import { createApiClient, type ClientApiContext } from './api.js';
 import { en, zh, type AuxiliaryKey } from './locales.js';
 import { startModelCatalogInjection } from './modelCatalogInject.js';
 import { startProviderSettingsInjection } from './providerSettingsInject.js';
-import { legacyModelEditors, officialModelIntegrations, readDshVersion } from '../compat.js';
-
-export { createTranslationModelDialog } from './translation-model.js';
 
 export const name = '@dsh-plugin/dsh-auxiliary';
 export const inject = ['locale', 'slots'];
 
 interface ClientContext extends ClientApiContext {
-  dshVersion?: string;
   effect(fn: () => void | (() => void)): unknown;
   locale: { register(id: string, dictionaries: unknown): () => void; bind(id: string): (key: AuxiliaryKey) => string };
   slots?: ClientSlotsLike;
@@ -64,8 +59,6 @@ function createDomSettled(): (listener: () => void) => () => void {
 
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register('dsh-auxiliary', { zh, en }));
-  const dshVersion = readDshVersion(ctx);
-  const editors = legacyModelEditors(dshVersion);
   const slots = Object.prototype.hasOwnProperty.call(ctx, 'slots')
     ? ctx.slots
     : (ctx.get('slots') as ClientSlotsLike | undefined);
@@ -78,16 +71,13 @@ export function apply(ctx: ClientContext): void {
   const mountedConfig = mountPluginConfig(configCtx, {
     id: 'dsh-auxiliary',
     packageName: name,
-    ...(officialModelIntegrations(dshVersion).translation
-      ? { dialogs: [createTranslationModelDialog(ctx)] }
-      : {}),
   });
   ctx.effect(() => () => mountedConfig.dispose());
   const t = ctx.locale.bind('dsh-auxiliary');
   const api = createApiClient(ctx);
   ctx.effect(() => {
     const onDomSettled = createDomSettled();
-    const stopCatalog = startModelCatalogInjection(api, t, onDomSettled, editors);
+    const stopCatalog = startModelCatalogInjection(api, t, onDomSettled);
     const stopProviders = startProviderSettingsInjection(api, t, onDomSettled);
     return () => { stopProviders(); stopCatalog(); };
   });

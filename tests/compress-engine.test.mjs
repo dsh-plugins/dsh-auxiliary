@@ -15,9 +15,12 @@ function makeResolved(overrides = {}) {
       enabled: true,
       thresholdRatio: 0.8,
       headroomTokens: 65536,
+      retainTail: false,
       retainRatio: 0.16,
+      quoteRatio: 0.16,
+      quoteTokens: 32768,
       maxTokens: 8192,
-      compactionRetries: 1,
+      maxPressureFailures: 3,
       maxOverflowRetries: 1,
       auto: true,
       ...overrides,
@@ -147,7 +150,7 @@ test('loading older config without engine.headroomTokens defaults to 65536 and p
     await rm(dir, { recursive: true, force: true });
   });
 
-  let handle = await registerConfig(store, { effect() {} }, Config({}), '0.3.0-rc.3');
+  let handle = await registerConfig(store, { effect() {} }, Config({}));
   assert.equal(resolvePluginConfig(runtimeConfig(handle.get().value)).engine.headroomTokens, 65536);
 
   await handle.update({
@@ -155,7 +158,7 @@ test('loading older config without engine.headroomTokens defaults to 65536 and p
   });
   handle.dispose();
 
-  handle = await registerConfig(store, { effect() {} }, Config({}), '0.3.0-rc.3');
+  handle = await registerConfig(store, { effect() {} }, Config({}));
   assert.equal(resolvePluginConfig(runtimeConfig(handle.get().value)).engine.headroomTokens, 0);
   handle.dispose();
 });

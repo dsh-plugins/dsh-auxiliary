@@ -34,7 +34,12 @@
       enabled: false
       thresholdRatio: 0.8
       headroomTokens: 65536
+      retainTail: false
       retainRatio: 0.16
+      quoteRatio: 0.16
+      quoteTokens: 32768
+      maxPressureFailures: 3
+      maxOverflowRetries: 1
 ```
 
 ## 说明

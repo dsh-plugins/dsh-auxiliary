@@ -4,7 +4,7 @@
 
 # dsh-auxiliary
 
-**DeepSeek Harness 辅助模型插件：为视觉理解、上下文压缩、审批审查、会话标题与图片生成提供独立的模型路由、工具与系统提示，全程不触碰主对话模型。**
+**DeepSeek Harness 辅助模型插件：为视觉理解、上下文压缩与图片生成提供独立的模型路由、工具与系统提示，全程不触碰主对话模型。**
 
 [English](README.md) | 简体中文
 
@@ -21,22 +21,23 @@
 
 </div>
 
-`dsh-auxiliary` 是一个 [DeepSeek Harness](https://deepseek-harness.github.io/deepseek-harness/) 插件，在 harness 的 LLM 抽象层（`ctx.llm`）之上叠加辅助模型能力。它从不替换主对话模型：每个功能都是独立、可选的模型路由，只在自己的那类调用上生效——把昂贵或专门的活儿（视觉、压缩摘要、审批审查、会话标题、图片生成）交给各自合适的模型。
+`dsh-auxiliary` 是一个 [DeepSeek Harness](https://deepseek-harness.github.io/deepseek-harness/)（`^0.4.0-alpha.1`）插件，在 harness 的 LLM 抽象层（`ctx.llm`）之上叠加辅助模型能力。它从不替换主对话模型：每个功能都是独立、可选的模型路由，只在自己的那类调用上生效——把视觉、压缩摘要与图片生成交给各自合适的模型。
+
+> [!NOTE]
+> 自 DSH `0.4.0-alpha.1` 起，会话标题、思考翻译、时间线报告与自动审查已由官方 `@deepseek-ai/dsh-auxiliary-model` 插件接管（子智能体授权也已内置）。`dsh-auxiliary` 不再提供 `approve`、`translation`、`subagent`、`title` 路由，也不再注入旧版图片输入/推理等级编辑控件。
 
 ## 功能总览
 
 | 功能 | 作用 | 配置入口 |
 | --- | --- | --- |
-| 视觉理解 | `inspect_image` 工具：读取本地图片并询问视觉模型 | 「模型」页 → 插件配置 → **视觉理解** |
+| 视觉理解 | `inspect_image` 工具：读取本地图片并询问视觉模型 | 插件配置 → **视觉理解** |
 | 图片转交 | 主模型为纯文本时，聊天图片经 `describe_image` 存活 | 视觉理解卡片 → **图片转交** |
 | 上下文压缩 | 摘要调用（`purpose: 'compaction'`）使用独立模型 | 插件配置 → **上下文压缩** |
-| 压缩引擎（可选） | 用显式压缩提示词替换默认压缩后端 | 配置中的 `engine.enabled` |
-| 审批模型 | @dsh-plugin/dsh-approve-for-me 的审查使用独立模型 | 插件配置 → **审批模型** |
-| 标题生成模型 | 会话标题（`purpose: 'session-title'`）使用独立模型 | 插件配置 → **标题生成模型** |
+| 压缩引擎（可选） | 用显式压缩提示词替换默认压缩后端（适配 `dsh-compaction-basic@0.4.0-alpha.1`） | 配置中的 `engine.enabled` |
 | 生图辅助模型 | `generate_image` 工具：经 OpenAI 兼容 images API 生成图片 | 插件配置 → **生图辅助模型** |
-| 模型能力标记 | 自定义 `llm-pi-ai` 模型上的复选框：**允许图片输入** / **允许图片生成** | 「模型」页 → 提供商 → 自定义设置 → 模型目录 |
+| 模型能力标记 | 自定义 `llm-pi-ai` 模型上的复选框：**允许图片生成** | 「模型」页 → 提供商 → 自定义设置 → 模型目录 |
 
-所有路由都在 **loader 统一插件配置** 中配置（由 loader 统一生成表单），保存后立即生效——无需重启，无需重建会话。
+所有路由都在 `@dsh-plugin/dsh-config-api` 生成的统一插件配置中配置，保存后立即生效——无需重启，无需重建会话。
 
 ## 安装
 
@@ -53,7 +54,7 @@
 5. 不要启动 profile——只安装并验证，然后报告你改动了什么。
 ```
 
-安装完成后，在 Web 的 **loader 统一插件配置** 中使用模型选择器选择提供商、模型与推理等级，并在 **设置 → 模型** 中标记要使用的模型。已保存的提供商与模型 ID 会自动迁移，清除选择后停用对应路由。
+安装完成后，在 Web 的统一插件配置（由 `@dsh-plugin/dsh-config-api` 提供）中使用模型选择器选择提供商、模型与推理等级，并在 **设置 → 模型** 中标记要使用的模型。已保存的提供商与模型 ID 会自动迁移，清除选择后停用对应路由。
 
 ## 功能详解
 
@@ -77,7 +78,7 @@ tool:
 
 工具通过 `ctx.attachments` 抽象提交文件，并询问所选视觉模型，返回文字答案（可按 `vision.maxTokens` 截断）。支持 PNG、JPEG、WebP、GIF。
 
-**模型能力标记**：对用户配置的 `llm-pi-ai` 模型，模型设置中的 **允许图片输入** 复选框会写入其标准 `input` 声明（勾选时 `[text, image]`，取消时 `[text]`）；`inspect_image` 与主聊天附件校验读取同一份能力事实。该声明不能让纯文本模型获得视觉能力——仅在上游接口确实接受图片时勾选。
+**模型能力标记**：图片的 `input` 模态声明与推理等级编辑已由 DSH 官方模型设置页面提供。`inspect_image` 与主聊天附件校验直接读取该官方能力事实。
 
 ### 图片转交（主模型为纯文本时的聊天图片）
 
@@ -112,56 +113,21 @@ compact:
 
 **压缩引擎**（可选）：`engine.enabled: true` 会用 `BasicCompactionEngine` 子类替换默认压缩后端，以显式的上下文压缩指令驱动摘要（见 `engine.compressPrompt`）。它复用 compact 路由，不增加第三条模型路由；与 `@deepseek-ai/dsh-compaction-basic` 互斥——插件检测到冲突会跳过引擎并告警。
 
-**压缩阈值**：在统一表单中设置 `engine.enabled` 和 `engine.thresholdRatio`，上下文使用率达到该比例后自动触发压缩；实际阈值同时受 `上下文窗口 - 输出预留 - engine.headroomTokens`（默认 `65536`，中小窗口模型可调低，设为 `0` 不额外扣减）封顶，且必须高于保留比例（`engine.retainRatio`，默认 16%）。引擎会在保存配置后及每次压缩检查前同步最新配置，无需重启。
+**压缩阈值**：在统一表单中设置 `engine.enabled` 和 `engine.thresholdRatio`，上下文使用率达到该比例后自动触发压缩；实际阈值同时受 `上下文窗口 - 输出预留 - engine.headroomTokens`（默认 `65536`，中小窗口模型可调低，设为 `0` 不额外扣减）封顶。`engine.retainTail` 开启时（默认 `false`），`engine.retainRatio` 必须低于 `engine.thresholdRatio`。适配 `dsh-compaction-basic@0.4.0-alpha.1` 的新字段：`retainTail`、`quoteRatio`、`quoteTokens`、`maxPressureFailures`（原 `compactionRetries` 已移除）。引擎会在保存配置后及每次压缩检查前同步最新配置，无需重启。
 
 **按提供方配置。** 编辑 Responses 提供方时，「重试策略」下方显示「压缩引擎」。原始 DSH 压缩使用宿主摘要策略。Kimi Code 压缩策略沿用会话推理档位，在预算允许时重放完整历史并追加同语言交接指令，使用 DSH 的检查点存储和保留规则。远程压缩 V2 发送原生 `compaction_trigger`，在同一提供方和模型的请求中重放服务端返回的不透明压缩项，需要端点支持 V2。提供方没有显式选择时，继续使用现有的辅助摘要配置。
 
-### 自动审查模型
+### 已迁至官方 `@deepseek-ai/dsh-auxiliary-model` 的能力
 
-在 `dsh < 0.1.7-rc.2` 时，`approve` 仍对接 approve-for-me 的 review 调用。从 `0.1.7-rc.2` 起改为对接官方 `@deepseek-ai/dsh-experimental-auto-review`，只替换审查请求的提供方/模型，保留官方的策略、输入、会话归属、取消及裁决流程。先启用官方插件并选择官方自动审查权限模式；辅助模型不会替用户启用自动授权。
+自 DSH `0.4.0-alpha.1` 起，以下配置已由官方内置能力接管，本插件不再重复提供：
 
-```yaml
-approve:
-  enabled: true
-  provider: my-provider
-  model: my-review-model
-```
+- **自动审查模型**（原 `approve`）→ 官方 `auxiliary-model-auto-review`
+- **思考过程机器翻译模型**（原 `translation`）→ 官方 `auxiliary-model-translation`
+- **会话标题生成模型**（原 `title`）→ 官方 `auxiliary-model-session-title`
+- **子智能体模型**（原 `subagent`）→ 官方内置「子智能体模型授权」
+- **旧版图片输入 / 推理等级编辑控件** → 官方「模型」设置页
 
-### 思考过程机器翻译模型
-
-从 `0.2.1-rc.1` 起，统一表单增加「思考过程机器翻译」分组：
-
-```yaml
-translation:
-  enabled: true
-  # 已配置的提供商 ID
-  provider: foo
-  # 该提供商的模型 ID
-  model: example
-```
-
-启用 `@deepseek-ai/dsh-experimental-cot-translation-bundle` 后，在翻译菜单选择「DeepSeek Flash · 官方 API」，再通过辅助模型配置选择实际调用的提供商与模型。选择器显示宿主已配置的全部提供商；Bing、Google、DeepSeek 账号的独立翻译入口继续使用原实现。
-
-官方 API 模型沿用原生凭据与模型资格检查，并关闭思考。第三方模型通过宿主 LLM 接口调用，由对应提供商检查凭据并使用其默认推理设置；翻译结果只保留最终文本。请求沿用原生输入限制、超时、取消、输出大小限制和会话持久化，接口调用按所选模型计费。
-
-旧配置省略 `provider` 时继续使用 `deepseek-official`。清除选择或关闭替换时恢复官方默认 Flash。缓存按提供商与模型隔离，同名模型不会混用结果；调用记录包含实际提供商与模型。辅助模型或翻译服务卸载后会取消进行中的覆盖请求。
-
-### 子智能体模型
-
-从 `0.1.2-alpha.2` 起，DSH 内置子智能体模型授权。请在「内置插件配置 → 子智能体」中启用「允许 Agent 为子智能体选择模型」，选择允许使用的模型并保存。
-
-auxiliary 在该版本及以后不再提供「子智能体模型」设置，也不再覆盖子智能体的模型路由。已有配置中的 `subagent` 值会被忽略，避免覆盖内置授权下的模型选择。当前 loader 支持的 DSH 版本均在此范围内。
-
-### 标题生成模型
-
-```yaml
-title:
-  enabled: true
-  provider: anvilcraft-ai
-  model: deepseek-chat
-```
-
-会话标题由 `dsh-session-title-llm` 提供方发起，其自带部署层 `provider`/`model` 配置。开启此功能后，所有 `purpose: 'session-title'` 调用统一改走所选模型，不动提供方自身的配置与主会话路由。识别使用官方的 `GenerateOptions.purpose` 标记，不会与 agent-loop、压缩或审批调用混淆。与压缩路由一样，监听器常驻安装、路由不完整时纯透传。
+旧 `config.json` 中若仍残留 `approve`、`translation`、`subagent`、`title` 或 `engine.compactionRetries`，配置加载与保存时会自动忽略/清理，不会报错，同时保留 `vision`、`compact`、`imagegen` 与其余 `engine` 配置。
 
 ### 生图辅助模型与 `generate_image`
 
@@ -183,13 +149,13 @@ harness 的 LLM 抽象只处理文本，因此生图直接对话提供商的 **O
 
 ## 实现思路
 
-插件通过 dsh-loader 2.x 的稳定门面访问宿主；config-api 统一生成表单并保存配置，模型目录增强按宿主启动描述中的版本启停。各功能在配置变更后重新解析快照，按需注册或释放工具与监听器。
+插件通过 `@dsh-plugin/dsh-config-api` 统一生成表单并保存配置，直接面向 DSH `^0.4.0-alpha.1`（Cordis 4）运行。各功能在配置变更后重新解析快照，按需注册或释放工具与监听器。
 
 ### 1. 按 purpose 键控的模型路由
 
-所有文本路由共用一个模式：**一次性安装** `llm/stream` waterfall 监听器（常驻），检查调用后要么原样放行，要么用冻结的替换配置重新进入 LLM 抽象：
+压缩路由通过**一次性安装** `llm/stream` waterfall 监听器（常驻），检查调用后要么原样放行，要么用冻结的替换配置重新进入 LLM 抽象：
 
-- **识别**使用稳定、官方的标记——`GenerateOptions.purpose`（`'compaction'` / `'session-title'`）或审批调用的公开契约——每个路由只能命中自己的调用类别。
+- **识别**使用稳定、官方的标记 `GenerateOptions.purpose: 'compaction'`。
 - **改路由**调用 `deepFreeze({...options, provider, model})` 后重新进入 `ctx.llm.stream()`；只替换 `provider`/`model`，超时、重试、回退仍归 harness 所有。
 - **防环**：替换配置携带相同的路由标记，通过配置相等性检查阻止路由匹配自己的重入。
 - **惰性**：路由不完整时监听器纯透传——之后启用功能无需重装，禁用也只需移除监听器。
@@ -206,7 +172,7 @@ harness 的 LLM 抽象只处理文本，因此生图直接对话提供商的 **O
 
 ### 3. 配置与模型目录
 
-插件配置使用独立 config-api，不依赖宿主设置命名空间，也不需要 `exposeAllNamespaces`。模型目录增强仍通过 loader 规范化后的连接 API 编辑官方 `llm-pi-ai` 模型数据；对官方接管的字段不显示旧控件，也不执行继承或延迟写入。图片生成声明继续保留。
+插件配置使用独立 `@dsh-plugin/dsh-config-api`，不依赖宿主设置命名空间，也不需要 `exposeAllNamespaces`。模型目录增强仅保留官方尚未提供的 **允许图片生成** 能力声明（`imageGeneration`）。
 
 ### 4. 凭据而非裸环境变量
 
@@ -235,14 +201,6 @@ harness 的 LLM 抽象只处理文本，因此生图直接对话提供商的 **O
       enabled: false                       # 把压缩摘要改路由到辅助模型
       provider: ""                         # 示例：deepseek-official（已注册的提供商路由 id）
       model: ""                            # 示例：deepseek-chat（该提供商下的模型 id）
-    approve:
-      enabled: false                       # 为 @dsh-plugin/dsh-approve-for-me 的审查提供独立模型
-      provider: ""                         # 示例：deepseek-official（已注册的提供商路由 id）
-      model: ""                            # 示例：deepseek-chat（该提供商下的模型 id）
-    title:
-      enabled: false                       # 把会话标题调用路由到独立模型
-      provider: ""                         # 示例：deepseek-official
-      model: ""                            # 示例：deepseek-chat
     imagegen:
       enabled: false                       # 注册 generate_image，使用独立的生图模型
       provider: ""                         # 示例：lanqin-gpt（OpenAI 兼容的提供商路由）
@@ -251,37 +209,28 @@ harness 的 LLM 抽象只处理文本，因此生图直接对话提供商的 **O
       enabled: false                       # 可选压缩引擎（与 dsh-compaction-basic 互斥）
       thresholdRatio: 0.8
       headroomTokens: 65536
+      retainTail: false
       retainRatio: 0.16
+      quoteRatio: 0.16
+      quoteTokens: 32768
       maxTokens: 8192
-      compactionRetries: 1
+      maxPressureFailures: 3
       maxOverflowRetries: 1
       auto: true
       compressPrompt: "..."                # 自定义压缩指令
 ```
 
-### 统一配置表单与 1.x 迁移
+### 统一配置表单与迁移
 
-需要 Node.js 24.9+ 和 dsh-loader 2.x，覆盖其明确支持的六个版本系列（`0.1.5`、`0.1.6`、`0.1.7`、`0.2.0`、`0.2.1`、`0.2.2`，含预发布版）。早于 `0.1.6-alpha.2` 使用「设置 → 插件配置」，之后使用插件详情页。
+需要 Node.js 24.9+ 和 DSH `^0.4.0-alpha.1`。在插件详情页中配置视觉、压缩、生图及压缩引擎分组；提供方和模型字段填写官方模型设置中已有的路由 ID。保存后应用到后续请求。
 
-每个插件只有一个默认折叠的卡片。视觉、压缩、审批、子代理、标题、生图及压缩引擎作为分组；提供方和模型字段填写官方模型设置中已有的路由 ID。保存后应用到后续请求；隐藏字段保留原值。
+配置保存到 `<profile>/config/dsh-auxiliary/config.json`，与官方模型设置隔离。Cordis 行配置仍可作为首次注册的默认值；已有文件优先生效。停止 profile 后编辑文件，重新加载插件或重启生效。
 
-配置保存到 `<profile>/config/dsh-auxiliary/config.json`，与官方模型设置隔离。1.x 的 `dsh-auxiliary` settings 命名空间不自动搬迁，请手动复制旧值。Cordis 行配置仍可作为首次注册的默认值；已有文件优先生效。停止 profile 后编辑文件，重新加载插件或重启生效。
-
-模型路由的 provider/model 应成对填写，`engine.retainRatio` 应小于 `engine.thresholdRatio`。字段范围由 config-api 校验；跨字段约束仍由运行时校验，失败时日志报告错误并保留上一次有效运行配置。
-
-### 模型目录增强的版本边界
-
-| dsh 版本 | 输入类型插件控件 | 推理等级插件控件 | 图片生成声明 |
-| --- | --- | --- | --- |
-| `< 0.1.7-rc.1` | 提供 | 提供 | 提供 |
-| `>= 0.1.7-rc.1` 且 `< 0.2.1-rc.1` | 使用官方实现 | 提供 | 提供 |
-| `>= 0.2.1-rc.1` | 使用官方实现 | 使用官方实现 | 提供 |
-
-断点包含指定版本本身。旧版增强位于模型目录的容量折叠区，改动待官方提供方保存完成后写入，避免修订冲突。重命名模型时只继承当前版本仍归插件负责的字段。卸载时停止观察与延迟写入，移除控件并卸载 React 根节点。
+模型路由的 provider/model 应成对填写；当 `engine.retainTail` 开启时，`engine.retainRatio` 应小于 `engine.thresholdRatio`。字段范围由 config-api 校验；跨字段约束仍由运行时校验，失败时日志报告错误并保留上一次有效运行配置。
 
 ## 说明
 
-- 各路由功能只改路由自己那一类调用（`purpose: 'compaction'` / `purpose: 'session-title'` / 审批审查契约），主会话路由永不被触碰。
+- 压缩路由只改路由 `purpose: 'compaction'` 调用，主会话路由永不被触碰。
 - `engine.enabled: true` 会**替换**默认压缩后端；请勿同时加载 `@deepseek-ai/dsh-compaction-basic`。插件检测到冲突会跳过引擎并告警。
 - 视觉工具参数：`path`（绝对路径或工作区相对路径）与可选的 `question`。支持格式：PNG、JPEG、WebP、GIF。
 - `generate_image` 参数：`prompt`（必填）、可选的 `size` 与 `n`（多数提供商只接受 `n: 1`），以及可选的 `reference`，取值为单个图片路径或多参考图编辑用的路径数组。

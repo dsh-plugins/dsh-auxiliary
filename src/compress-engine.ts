@@ -15,9 +15,8 @@ import type { Context, Fiber } from '@deepseek-ai/cordis';
 import type { BasicCompactionEngine, ResolvedConfig } from '@deepseek-ai/dsh-compaction-basic';
 import type { CompactionResult, CompactionTrigger } from '@deepseek-ai/dsh-compaction';
 import type { Agent } from '@deepseek-ai/dsh-agent';
-import type { ContentBlock, Message, TokenUsage, ToolSchema } from '@deepseek-ai/dsh-llm';
+import type { ContentBlock, RequestMessage, TokenUsage, ToolSchema } from '@deepseek-ai/dsh-llm';
 import { deepFreeze, dsh, llm } from './dsh.js';
-import { PLUGIN_NAME } from './config.js';
 import { compactRoute } from './compact-router.js';
 import { providerCompactionMode } from './provider-compaction.js';
 import type { ResolvedPluginConfig } from './config.js';
@@ -26,7 +25,8 @@ import type { ResolvedPluginConfig } from './config.js';
 interface CompressInput {
   readonly system?: string;
   readonly tools?: readonly ToolSchema[];
-  readonly messages: readonly Message[];
+  readonly messages: readonly RequestMessage[];
+  readonly inputTokens?: number;
 }
 
 /** Structural mirror of the base hook's result type. */
@@ -75,6 +75,21 @@ function hasCompactionEngine(ctx: Context): boolean {
   return false;
 }
 
+function enginePolicyOf(engine: ResolvedPluginConfig['engine']) {
+  return {
+    thresholdRatio: engine.thresholdRatio,
+    headroomTokens: engine.headroomTokens,
+    retainTail: engine.retainTail,
+    retainRatio: engine.retainRatio,
+    quoteRatio: engine.quoteRatio,
+    quoteTokens: engine.quoteTokens,
+    maxTokens: engine.maxTokens,
+    minSummaryTokens: Math.min(16384, engine.maxTokens),
+    maxPressureFailures: engine.maxPressureFailures,
+    maxOverflowRetries: engine.maxOverflowRetries,
+  };
+}
+
 /** 通过 Cordis 挂载引擎，使宿主基类的服务依赖和异步初始化钩子随子插件生效。 */
 export function installCompressionEngine(ctx: Context, get: () => ResolvedPluginConfig): (CompressEngine & Pick<Fiber, 'dispose'>) | undefined {
   if (hasCompactionEngine(ctx)) {
@@ -86,12 +101,7 @@ export function installCompressionEngine(ctx: Context, get: () => ResolvedPlugin
     constructor(scope: Context) {
       const engine = get().engine;
       super(scope, {
-        thresholdRatio: engine.thresholdRatio,
-        headroomTokens: engine.headroomTokens,
-        retainRatio: engine.retainRatio,
-        maxTokens: engine.maxTokens,
-        compactionRetries: engine.compactionRetries,
-        maxOverflowRetries: engine.maxOverflowRetries,
+        ...enginePolicyOf(engine),
         auto: engine.auto,
       });
     }
@@ -101,12 +111,7 @@ export function installCompressionEngine(ctx: Context, get: () => ResolvedPlugin
       // 宿主还会使用自身解析出的策略字段，例如计算压力阈值所需的 headroomTokens。
       const next: ResolvedConfig = deepFreeze({
         ...this.config,
-        thresholdRatio: engine.thresholdRatio,
-        headroomTokens: engine.headroomTokens,
-        retainRatio: engine.retainRatio,
-        maxTokens: engine.maxTokens,
-        compactionRetries: engine.compactionRetries,
-        maxOverflowRetries: engine.maxOverflowRetries,
+        ...enginePolicyOf(engine),
       });
       this.config = next;
     }
@@ -198,17 +203,16 @@ export function installCompressionEngine(ctx: Context, get: () => ResolvedPlugin
       return activeEngine;
     }
   });
-  return {
-    dispose: fiber.dispose,
-    syncConfig() {
-      activeEngine?.syncEngineConfig();
-    },
-    async compactIfNeeded(agent, trigger, signal) {
-      await fiber.await();
-      if (activeEngine === undefined) {
-        throw new Error('dsh-auxiliary: compression engine is inactive');
-      }
-      return activeEngine.compactIfNeeded(agent, trigger, signal);
-    },
+
+  const handle = fiber as unknown as CompressEngine & Pick<Fiber, 'dispose'>;
+  handle.syncConfig = () => { activeEngine?.syncEngineConfig(); };
+  handle.compactIfNeeded = (agent, trigger, signal) => {
+    if (!activeEngine) {
+      return Promise.resolve(null);
+    }
+    return activeEngine.compactIfNeeded(agent, trigger, signal);
   };
+  return handle;
 }
+
+export { type CompressEngine as default };

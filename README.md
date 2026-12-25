@@ -4,7 +4,7 @@
 
 # dsh-auxiliary
 
-**Auxiliary models for DeepSeek Harness — dedicated model routes, tools, and system guidance for vision, compaction, reviews, titles, and image generation, without touching the main conversation model.**
+**Auxiliary models for DeepSeek Harness — dedicated model routes, tools, and system guidance for vision, compaction, and image generation, without touching the main conversation model.**
 
 English | [简体中文](README.zh_CN.md)
 
@@ -21,7 +21,10 @@ English | [简体中文](README.zh_CN.md)
 
 </div>
 
-`dsh-auxiliary` is a [DeepSeek Harness](https://deepseek-harness.github.io/deepseek-harness/) plugin that layers auxiliary-model capabilities on the harness LLM seam (`ctx.llm`). It never replaces the main conversation model: each feature is an independent, optional route that kicks in only for its own narrow call category, so you can give expensive or specialized work (vision, compaction summaries, approval reviews, session titles, image generation) its own cheap or capable model.
+`dsh-auxiliary` is a [DeepSeek Harness](https://deepseek-harness.github.io/deepseek-harness/) (`^0.4.0-alpha.1`) plugin that layers auxiliary-model capabilities on the harness LLM seam (`ctx.llm`). It never replaces the main conversation model: each feature is an independent, optional route that kicks in only for its own narrow call category, giving vision, compaction summaries, and image generation their own cheap or capable model.
+
+> [!NOTE]
+> Starting with DSH `0.4.0-alpha.1`, session titles, thinking translation, timeline reports, and auto-review are handled by the official `@deepseek-ai/dsh-auxiliary-model` plugin (and subagent model delegation is built in). `dsh-auxiliary` no longer exposes `approve`, `translation`, `subagent`, or `title` routes, nor legacy image-input/thinking-level model editors.
 
 ## Feature overview
 
@@ -30,13 +33,11 @@ English | [简体中文](README.zh_CN.md)
 | Vision understanding | `inspect_image` tool: read a local image and ask a vision model about it | Plugin configuration → **Vision understanding** |
 | Image handoff | Chat images survive a text-only main model via `describe_image` | Vision understanding card → **Image handoff** |
 | Context compaction | Summaries (`purpose: 'compaction'`) use a dedicated model | Plugin configuration → **Context compaction** |
-| Compression engine *(optional)* | Replaces the compaction backend with an explicit compression prompt | `engine.enabled` in the config |
-| Approval model | Reviews from @dsh-plugin/dsh-approve-for-me use a dedicated model | Plugin configuration → **Approval model** |
-| Title model | Session titles (`purpose: 'session-title'`) use a dedicated model | Plugin configuration → **Title model** |
+| Compression engine *(optional)* | Replaces the compaction backend with an explicit compression prompt (adapted to `dsh-compaction-basic@0.4.0-alpha.1`) | `engine.enabled` in the config |
 | Image-generation model | `generate_image` tool: create images through an OpenAI-compatible images API | Plugin configuration → **Image-generation model** |
-| Model capability marks | Checkboxes on your own `llm-pi-ai` models: version-gated **Allow image input** / **Allow image generation** | Models page → provider → customized settings → model |
+| Model capability mark | Checkbox on your own `llm-pi-ai` models: **Allow image generation** | Models page → provider → customized settings → model |
 
-All routes are configured in **the loader-managed plugin configuration** (rendered by loader) and take effect immediately on save — no restart, no rebuild of the conversation.
+All routes are configured in the unified plugin configuration rendered by `@dsh-plugin/dsh-config-api` and take effect immediately on save — no restart, no rebuild of the conversation.
 
 ## Installation
 
@@ -55,7 +56,7 @@ Steps:
 5. Do not start the profile — install and verify only, then report what you changed.
 ```
 
-Then open **the loader-managed plugin configuration** in the web UI to configure the
+Then open the unified plugin configuration (provided by `@dsh-plugin/dsh-config-api`) in the web UI to configure the
 routes, and mark the models you want to use in **Settings → Models**.
 
 ## Features in detail
@@ -80,7 +81,7 @@ Once enabled, ask the agent to run `inspect_image` on a Host-readable path:
 
 The tool commits the file through the `ctx.attachments` seam and asks the selected vision model, returning a text answer (optionally truncated at `vision.maxTokens`). PNG, JPEG, WebP, and GIF are supported.
 
-**Model capability mark**: for a user-configured `llm-pi-ai` model, the **Allow image input** checkbox in the model's settings writes its canonical `input` declaration (`[text, image]` when checked, `[text]` when cleared). Both `inspect_image` and the main chat composer read that same capability fact. The declaration cannot add vision to a text-only model — only check it when the upstream endpoint actually accepts images.
+**Model capability mark**: image `input` modality and reasoning-effort editors are now provided by the official DSH Models page. Both `inspect_image` and the main chat composer read that official capability fact directly.
 
 ### Image handoff (chat images with a text-only main model)
 
@@ -115,56 +116,21 @@ The listener is always installed and is a pure pass-through until a complete rou
 
 **Compression engine** *(optional)*: `engine.enabled: true` replaces the stock compaction backend with a `BasicCompactionEngine` subclass that drives summarization with an explicit context-compression instruction (see `engine.compressPrompt`). It reuses the compact route and adds no third model route. It is mutually exclusive with `@deepseek-ai/dsh-compaction-basic` — the plugin detects the conflict and skips the engine with a warning.
 
-**Compaction threshold**: set `engine.enabled` and `engine.thresholdRatio` in the unified form, so compaction fires automatically once context usage reaches that percentage. The effective threshold is also capped by `contextWindow - reservedMaxTokens - engine.headroomTokens` (`65536` by default; lower it or set `0` for smaller-window models) and must stay above the retention ratio (`engine.retainRatio`, 16% by default). The engine refreshes the policy on config save and before every pressure check, so no restart is needed.
+**Compaction threshold**: set `engine.enabled` and `engine.thresholdRatio` in the unified form, so compaction fires automatically once context usage reaches that percentage. The effective threshold is also capped by `contextWindow - reservedMaxTokens - engine.headroomTokens` (`65536` by default; lower it or set `0` for smaller-window models). When `engine.retainTail` is enabled (`false` by default), `engine.retainRatio` must stay below `engine.thresholdRatio`. Adapted for `dsh-compaction-basic@0.4.0-alpha.1` (`retainTail`, `quoteRatio`, `quoteTokens`, `maxPressureFailures`; removed `compactionRetries`). The engine refreshes the policy on config save and before every pressure check, so no restart is needed.
 
 **Per-provider controls.** Editing a Responses provider shows **Compaction engine** below **Retry policy**. **Original DSH compaction** uses the host's standard summary. **Kimi Code compaction strategy** appends a same-language handoff instruction, reusing the conversation's effective reasoning level and replaying the whole history when it fits. It keeps DSH's checkpoint storage and retention rules. **Remote compaction V2** sends a native `compaction_trigger` and replays the returned opaque item on the same provider and model. The endpoint needs to support V2. When a provider has no explicit selection, the existing auxiliary summarizer configuration still applies.
 
-### Automatic review model
+### Capabilities moved to official `@deepseek-ai/dsh-auxiliary-model`
 
-Before `0.1.7-rc.2`, `approve` routes approve-for-me review calls. From that release, it routes official `@deepseek-ai/dsh-experimental-auto-review` calls. Only provider/model are replaced; official policy, inputs, Session attribution, cancellation and decisions remain native. Enable the official plugin and choose its Auto permission mode separately.
+Starting with DSH `0.4.0-alpha.1`, the following features are provided officially and have been removed from this plugin:
 
-```yaml
-approve:
-  enabled: true
-  provider: my-provider
-  model: my-review-model
-```
+- **Automatic review model** (`approve`) → official `auxiliary-model-auto-review`
+- **Thinking translation model** (`translation`) → official `auxiliary-model-translation`
+- **Session title model** (`title`) → official `auxiliary-model-session-title`
+- **Subagent model** (`subagent`) → built-in subagent model authorization
+- **Legacy image-input / reasoning-effort editors** → official **Models** page
 
-### 思考过程机器翻译模型
-
-从 `0.2.1-rc.1` 起，统一表单增加「思考过程机器翻译」分组：
-
-```yaml
-translation:
-  enabled: true
-  # 已配置的提供商 ID
-  provider: foo
-  # 该提供商的模型 ID
-  model: example
-```
-
-启用 `@deepseek-ai/dsh-experimental-cot-translation-bundle` 后，在翻译菜单选择「DeepSeek Flash · 官方 API」，再通过辅助模型配置选择实际调用的提供商与模型。选择器显示宿主已配置的全部提供商；Bing、Google、DeepSeek 账号的独立翻译入口继续使用原实现。
-
-官方 API 模型沿用原生凭据与模型资格检查，并关闭思考。第三方模型通过宿主 LLM 接口调用，由对应提供商检查凭据并使用其默认推理设置；翻译结果只保留最终文本。请求沿用原生输入限制、超时、取消、输出大小限制和会话持久化，接口调用按所选模型计费。
-
-旧配置省略 `provider` 时继续使用 `deepseek-official`。清除选择或关闭替换时恢复官方默认 Flash。缓存按提供商与模型隔离，同名模型不会混用结果；调用记录包含实际提供商与模型。辅助模型或翻译服务卸载后会取消进行中的覆盖请求。
-
-### 子智能体模型
-
-从 `0.1.2-alpha.2` 起，DSH 内置子智能体模型授权。请在「内置插件配置 → 子智能体」中启用「允许 Agent 为子智能体选择模型」，选择允许使用的模型并保存。
-
-auxiliary 在该版本及以后不再提供「子智能体模型」设置，也不再覆盖子智能体的模型路由。已有配置中的 `subagent` 值会被忽略，避免覆盖内置授权下的模型选择。当前 loader 支持的 DSH 版本均在此范围内。
-
-### Title model
-
-```yaml
-title:
-  enabled: true
-  provider: anvilcraft-ai
-  model: deepseek-chat
-```
-
-Session titles are issued by the `dsh-session-title-llm` provider, which has its own deployment-level `provider`/`model` config. With this feature enabled, every `purpose: 'session-title'` call is rerouted to the selected pair, leaving the provider's own config and the main session route untouched. Recognition uses the official `GenerateOptions.purpose` marker, so it cannot collide with agent-loop, compaction, or approval calls. Like the compaction router, the listener is always installed and passes through until a complete route is configured.
+Any leftover `approve`, `translation`, `subagent`, `title`, or `engine.compactionRetries` keys in an existing `config.json` are safely dropped on load/save while keeping `vision`, `compact`, `imagegen`, and remaining `engine` settings intact.
 
 ### Image-generation model and `generate_image`
 
@@ -186,13 +152,13 @@ The harness LLM seam only speaks text, so image generation talks to the provider
 
 ## How it works
 
-The plugin consumes dsh-loader 2.x facades. Config-api owns the form and persistence; model editor enhancements follow the host version in the loader boot description. Feature registrations are reconciled against each updated configuration snapshot.
+The plugin uses `@dsh-plugin/dsh-config-api` for its form and persistence and targets DSH `^0.4.0-alpha.1` (Cordis 4) directly. Feature registrations are reconciled against each updated configuration snapshot.
 
 ### 1. Purpose-keyed model routing
 
-All text routing shares one pattern: install an `llm/stream` waterfall listener **once** (always active), inspect the call, and either pass it through untouched or re-enter the seam with a frozen replacement config:
+Compaction routing installs an `llm/stream` waterfall listener **once** (always active), inspects the call, and either passes it through untouched or re-enters the seam with a frozen replacement config:
 
-- **Recognition** uses stable, official markers — `GenerateOptions.purpose` (`'compaction'` / `'session-title'`) or the approval call's public contract — so each router can only ever match its own call category.
+- **Recognition** uses the official `GenerateOptions.purpose: 'compaction'` marker.
 - **Rerouting** calls `deepFreeze({...options, provider, model})` and re-enters `ctx.llm.stream()`; the `provider`/`model` replacement is the only change, so timeouts, retries, and fallback stay harness-owned.
 - **Loop protection**: the replacement carries the same route marker; an equality check on the config prevents the router from matching its own re-entry.
 - **Laziness**: the listener is a pure pass-through until a complete route exists — enabling the feature later needs no reinstall, and disabling it needs no cleanup beyond removing the listener.
@@ -209,7 +175,7 @@ Each tool is registered only while its feature is enabled with a complete route 
 
 ### 3. Configuration and the model catalog
 
-Plugin preferences use config-api independently of host settings and `exposeAllNamespaces`. Model enhancements edit the official `llm-pi-ai` data through the loader-normalized connection API. Once the official editors take over, the plugin removes those controls and stops inherited/deferred writes for their fields. Image generation declarations remain available.
+Plugin preferences use `@dsh-plugin/dsh-config-api` independently of host settings and `exposeAllNamespaces`. Model-catalog injection keeps only the **Allow image generation** capability toggle (`imageGeneration`), which DSH does not yet ship natively.
 
 ### 4. Credentials, not plain env
 
@@ -238,14 +204,6 @@ The Cordis row below can seed initial defaults. Subsequent changes use config-ap
       enabled: false                       # reroute compaction summaries to an auxiliary model
       provider: ""                         # e.g. deepseek-official (a registered provider route id)
       model: ""                            # e.g. deepseek-chat (a model id on that provider)
-    approve:
-      enabled: false                       # give @dsh-plugin/dsh-approve-for-me's reviews a dedicated model
-      provider: ""                         # e.g. deepseek-official (a registered provider route id)
-      model: ""                            # e.g. deepseek-chat (a model id on that provider)
-    title:
-      enabled: false                       # route session-title calls to a dedicated model
-      provider: ""                         # e.g. deepseek-official
-      model: ""                            # e.g. deepseek-chat
     imagegen:
       enabled: false                       # register generate_image with a dedicated image model
       provider: ""                         # e.g. lanqin-gpt (an OpenAI-compatible provider route)
@@ -254,39 +212,28 @@ The Cordis row below can seed initial defaults. Subsequent changes use config-ap
       enabled: false                       # optional compression engine (mutually exclusive with dsh-compaction-basic)
       thresholdRatio: 0.8
       headroomTokens: 65536
+      retainTail: false
       retainRatio: 0.16
+      quoteRatio: 0.16
+      quoteTokens: 32768
       maxTokens: 8192
-      compactionRetries: 1
+      maxPressureFailures: 3
       maxOverflowRetries: 1
       auto: true
       compressPrompt: "..."                # custom compression instruction
 ```
 
-### Unified form and 1.x migration
+### Unified form and migration
 
-Requires Node.js 24.9+ and dsh-loader 2.x. Supports its six explicit release families: `0.1.5`, `0.1.6`, `0.1.7`, `0.2.0`, `0.2.1`, `0.2.2`, including prereleases. Before `0.1.6-alpha.2`, use **Settings → Plugin configuration**; from that release, use the plugin detail page.
+Requires Node.js 24.9+ and DSH `^0.4.0-alpha.1`. Configure vision, compaction, image generation, and compression engine groups from the plugin detail page. Enter provider/model route IDs already configured in the official Models page. Saved changes apply to subsequent requests.
 
-One collapsed plugin card groups vision, compaction, approval, title, image generation and compression engine settings. Enter provider/model route IDs already configured in the official Models page. Saved changes apply to subsequent requests; hidden fields keep their values.
+Preferences live at `<profile>/config/dsh-auxiliary/config.json`. Cordis row configuration seeds defaults on first registration; an existing file takes precedence. Manual edits require a plugin reload or restart.
 
-Preferences live at `<profile>/config/dsh-auxiliary/config.json`. The old 1.x `dsh-auxiliary` settings namespace is not automatically imported: copy values manually. Cordis row configuration seeds defaults on first registration; an existing file takes precedence. Manual edits require a plugin reload or restart.
-
-Set provider/model pairs together and keep `engine.retainRatio` below `engine.thresholdRatio`. Config-api checks field ranges; runtime cross-field validation reports errors and keeps the last valid running configuration.
-
-### Model editor version boundaries
-
-| dsh version | Plugin input editor | Plugin reasoning editor | Image generation flag |
-| --- | --- | --- | --- |
-| `< 0.1.7-rc.1` | Enabled | Enabled | Enabled |
-| `>= 0.1.7-rc.1`, `< 0.2.1-rc.1` | Official UI | Enabled | Enabled |
-| `>= 0.2.1-rc.1` | Official UI | Official UI | Enabled |
-
-The named releases are included in each cutoff. Legacy controls live in the model capacity disclosure. Changes wait for the official provider save to finish. Renaming only inherits fields still owned by the plugin for that version. Unload stops observation and deferred writes, removes controls and unmounts React roots.
+Set provider/model pairs together, and keep `engine.retainRatio` below `engine.thresholdRatio` when `engine.retainTail` is enabled. Config-api checks field ranges; runtime cross-field validation reports errors and keeps the last valid running configuration.
 
 ## Notes
 
-- Routing features reroute only their own call category (`purpose:
-  'compaction'` / `purpose: 'session-title'` / the approval review contract);
-  the main session route is never touched.
+- Compaction routing reroutes only `purpose: 'compaction'` calls; the main session route is never touched.
 - `engine.enabled: true` **replaces** the stock compaction backend; do not load
   `@deepseek-ai/dsh-compaction-basic` at the same time. The plugin detects the
   conflict and skips the engine with a warning.
