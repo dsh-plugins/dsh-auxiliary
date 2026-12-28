@@ -32,9 +32,10 @@ import * as DshTimeout from '@deepseek-ai/dsh-timeout';
 import * as DshCredentials from '@deepseek-ai/dsh-credentials';
 import * as DshSubagent from '@deepseek-ai/dsh-subagent';
 import * as DshLlm from '@deepseek-ai/dsh-llm';
+import type {} from '@deepseek-ai/dsh-llm/types';
 import { BasicCompactionEngine } from '@deepseek-ai/dsh-compaction-basic';
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'dsh-auxiliary': { kind: 'dsh-auxiliary' };
   }

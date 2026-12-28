@@ -28,7 +28,7 @@ export const DEFAULT_VISION_MAX_TOKENS = 4096;
 export const DEFAULT_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const DEFAULT_VISION_TOOL_TIMEOUT_MS = 120000;
 export const DEFAULT_ENGINE_MAX_TOKENS = 8192;
-export const DEFAULT_ENGINE_HEADROOM_TOKENS = 65536;
+export const DEFAULT_ENGINE_HEADROOM_TOKENS = 32768;
 export const DEFAULT_ENGINE_QUOTE_RATIO = 0.16;
 export const DEFAULT_ENGINE_QUOTE_TOKENS = 32768;
 export const DEFAULT_ENGINE_MAX_PRESSURE_FAILURES = 3;
@@ -79,7 +79,7 @@ const Config = z.object({
   }),
   engine: z.object({
     enabled: z.boolean().default(false),
-    thresholdRatio: z.number().step(0.01).min(0.01).max(0.99).default(0.8),
+    thresholdRatio: z.number().step(0.01).min(0.01).max(0.99).default(0.9),
     headroomTokens: z.number().step(1).min(0).default(DEFAULT_ENGINE_HEADROOM_TOKENS),
     retainTail: z.boolean().default(false),
     retainRatio: z.number().step(0.01).min(0.01).max(0.99).default(0.16),
@@ -185,7 +185,7 @@ export function resolvePluginConfig(config: PluginConfig): ResolvedPluginConfig 
     throw new Error('dsh-auxiliary: imagegen.provider and imagegen.model must be set together');
   }
 
-  const thresholdRatio = engine.thresholdRatio ?? 0.8;
+  const thresholdRatio = engine.thresholdRatio ?? 0.9;
   const headroomTokens = engine.headroomTokens ?? DEFAULT_ENGINE_HEADROOM_TOKENS;
   if (!Number.isInteger(headroomTokens) || headroomTokens < 0) {
     throw new Error('dsh-auxiliary: engine.headroomTokens must be a non-negative integer');

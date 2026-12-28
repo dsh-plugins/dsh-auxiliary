@@ -129,7 +129,7 @@ test('installCompressionEngine forwards headroomTokens, syncs live before agent/
   );
 });
 
-test('loading older config without engine.headroomTokens defaults to 65536 and preserves saved 0', async (t) => {
+test('loading older config without engine.headroomTokens defaults to 32768 and preserves saved 0', async (t) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'aux-headroom-'));
   const configDir = path.join(dir, 'config', 'dsh-auxiliary');
   await mkdir(configDir, { recursive: true });
@@ -151,7 +151,7 @@ test('loading older config without engine.headroomTokens defaults to 65536 and p
   });
 
   let handle = await registerConfig(store, { effect() {} }, Config({}));
-  assert.equal(resolvePluginConfig(runtimeConfig(handle.get().value)).engine.headroomTokens, 65536);
+  assert.equal(resolvePluginConfig(runtimeConfig(handle.get().value)).engine.headroomTokens, 32768);
 
   await handle.update({
     engine: { ...handle.get().value.engine, headroomTokens: 0 },

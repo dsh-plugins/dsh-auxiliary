@@ -15,7 +15,8 @@ test('config template preserves seeded routes and validates complete nested conf
   assert.equal(defaults.engine.quoteRatio, 0.16);
   assert.equal(defaults.engine.quoteTokens, 32768);
   assert.equal(defaults.engine.maxPressureFailures, 3);
-  assert.equal(defaults.engine.headroomTokens, 65536);
+  assert.equal(defaults.engine.thresholdRatio, 0.9);
+  assert.equal(defaults.engine.headroomTokens, 32768);
   assert.equal('compactionRetries' in defaults.engine, false);
   for (const removed of ['approve', 'translation', 'subagent', 'title']) {
     assert.equal(removed in defaults, false, `${removed} should be removed in favor of official DSH auxiliary models`);

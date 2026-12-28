@@ -116,7 +116,7 @@ The listener is always installed and is a pure pass-through until a complete rou
 
 **Compression engine** *(optional)*: `engine.enabled: true` replaces the stock compaction backend with a `BasicCompactionEngine` subclass that drives summarization with an explicit context-compression instruction (see `engine.compressPrompt`). It reuses the compact route and adds no third model route. It is mutually exclusive with `@deepseek-ai/dsh-compaction-basic` — the plugin detects the conflict and skips the engine with a warning.
 
-**Compaction threshold**: set `engine.enabled` and `engine.thresholdRatio` in the unified form, so compaction fires automatically once context usage reaches that percentage. The effective threshold is also capped by `contextWindow - reservedMaxTokens - engine.headroomTokens` (`65536` by default; lower it or set `0` for smaller-window models). When `engine.retainTail` is enabled (`false` by default), `engine.retainRatio` must stay below `engine.thresholdRatio`. Adapted for `dsh-compaction-basic@0.4.0-alpha.1` (`retainTail`, `quoteRatio`, `quoteTokens`, `maxPressureFailures`; removed `compactionRetries`). The engine refreshes the policy on config save and before every pressure check, so no restart is needed.
+**Compaction threshold**: set `engine.enabled` and `engine.thresholdRatio` (`0.9` by default) in the unified form, so compaction fires automatically once context usage reaches that percentage. The effective threshold is also capped by `contextWindow - engine.headroomTokens` (`32768` by default, without double-deducting reserved output tokens; lower it or set `0` for smaller-window models). When `engine.retainTail` is enabled (`false` by default), `engine.retainRatio` must stay below `engine.thresholdRatio`. Adapted for `dsh-compaction-basic@0.4.0-rc.1` (`retainTail`, `quoteRatio`, `quoteTokens`, `maxPressureFailures`; removed `compactionRetries`). The engine refreshes the policy on config save and before every pressure check, so no restart is needed.
 
 **Per-provider controls.** Editing a Responses provider shows **Compaction engine** below **Retry policy**. **Original DSH compaction** uses the host's standard summary. **Kimi Code compaction strategy** appends a same-language handoff instruction, reusing the conversation's effective reasoning level and replaying the whole history when it fits. It keeps DSH's checkpoint storage and retention rules. **Remote compaction V2** sends a native `compaction_trigger` and replays the returned opaque item on the same provider and model. The endpoint needs to support V2. When a provider has no explicit selection, the existing auxiliary summarizer configuration still applies.
 
@@ -152,7 +152,7 @@ The harness LLM seam only speaks text, so image generation talks to the provider
 
 ## How it works
 
-The plugin uses `@dsh-plugin/dsh-config-api` for its form and persistence and targets DSH `^0.4.0-alpha.1` (Cordis 4) directly. Feature registrations are reconciled against each updated configuration snapshot.
+The plugin uses `@dsh-plugin/dsh-config-api` for its form and persistence and targets DSH `^0.4.0-rc.1` (Cordis 4.3) directly. Feature registrations are reconciled against each updated configuration snapshot.
 
 ### 1. Purpose-keyed model routing
 
@@ -210,8 +210,8 @@ The Cordis row below can seed initial defaults. Subsequent changes use config-ap
       model: ""                            # e.g. gpt-image-2 (marked Allow image generation)
     engine:
       enabled: false                       # optional compression engine (mutually exclusive with dsh-compaction-basic)
-      thresholdRatio: 0.8
-      headroomTokens: 65536
+      thresholdRatio: 0.9
+      headroomTokens: 32768
       retainTail: false
       retainRatio: 0.16
       quoteRatio: 0.16
@@ -225,7 +225,7 @@ The Cordis row below can seed initial defaults. Subsequent changes use config-ap
 
 ### Unified form and migration
 
-Requires Node.js 24.9+ and DSH `^0.4.0-alpha.1`. Configure vision, compaction, image generation, and compression engine groups from the plugin detail page. Enter provider/model route IDs already configured in the official Models page. Saved changes apply to subsequent requests.
+Requires Node.js 24.9+ and DSH `^0.4.0-rc.1`. Configure vision, compaction, image generation, and compression engine groups from the plugin detail page. Enter provider/model route IDs already configured in the official Models page. Saved changes apply to subsequent requests.
 
 Preferences live at `<profile>/config/dsh-auxiliary/config.json`. Cordis row configuration seeds defaults on first registration; an existing file takes precedence. Manual edits require a plugin reload or restart.
 

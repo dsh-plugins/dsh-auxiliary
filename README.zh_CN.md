@@ -113,7 +113,7 @@ compact:
 
 **压缩引擎**（可选）：`engine.enabled: true` 会用 `BasicCompactionEngine` 子类替换默认压缩后端，以显式的上下文压缩指令驱动摘要（见 `engine.compressPrompt`）。它复用 compact 路由，不增加第三条模型路由；与 `@deepseek-ai/dsh-compaction-basic` 互斥——插件检测到冲突会跳过引擎并告警。
 
-**压缩阈值**：在统一表单中设置 `engine.enabled` 和 `engine.thresholdRatio`，上下文使用率达到该比例后自动触发压缩；实际阈值同时受 `上下文窗口 - 输出预留 - engine.headroomTokens`（默认 `65536`，中小窗口模型可调低，设为 `0` 不额外扣减）封顶。`engine.retainTail` 开启时（默认 `false`），`engine.retainRatio` 必须低于 `engine.thresholdRatio`。适配 `dsh-compaction-basic@0.4.0-alpha.1` 的新字段：`retainTail`、`quoteRatio`、`quoteTokens`、`maxPressureFailures`（原 `compactionRetries` 已移除）。引擎会在保存配置后及每次压缩检查前同步最新配置，无需重启。
+**压缩阈值**：在统一表单中设置 `engine.enabled` 和 `engine.thresholdRatio`（默认 `0.9`），上下文使用率达到该比例后自动触发压缩；实际阈值同时受 `上下文窗口 - engine.headroomTokens`（默认 `32768`，不再重复扣减输出预留；中小窗口模型可调低，设为 `0` 不额外扣减）封顶。`engine.retainTail` 开启时（默认 `false`），`engine.retainRatio` 必须低于 `engine.thresholdRatio`。适配 `dsh-compaction-basic@0.4.0-rc.1`（`retainTail`、`quoteRatio`、`quoteTokens`、`maxPressureFailures`，原 `compactionRetries` 已移除）。引擎会在保存配置后及每次压缩检查前同步最新配置，无需重启。
 
 **按提供方配置。** 编辑 Responses 提供方时，「重试策略」下方显示「压缩引擎」。原始 DSH 压缩使用宿主摘要策略。Kimi Code 压缩策略沿用会话推理档位，在预算允许时重放完整历史并追加同语言交接指令，使用 DSH 的检查点存储和保留规则。远程压缩 V2 发送原生 `compaction_trigger`，在同一提供方和模型的请求中重放服务端返回的不透明压缩项，需要端点支持 V2。提供方没有显式选择时，继续使用现有的辅助摘要配置。
 
@@ -149,7 +149,7 @@ harness 的 LLM 抽象只处理文本，因此生图直接对话提供商的 **O
 
 ## 实现思路
 
-插件通过 `@dsh-plugin/dsh-config-api` 统一生成表单并保存配置，直接面向 DSH `^0.4.0-alpha.1`（Cordis 4）运行。各功能在配置变更后重新解析快照，按需注册或释放工具与监听器。
+插件通过 `@dsh-plugin/dsh-config-api` 统一生成表单并保存配置，直接面向 DSH `^0.4.0-rc.1`（Cordis 4.3）运行。各功能在配置变更后重新解析快照，按需注册或释放工具与监听器。
 
 ### 1. 按 purpose 键控的模型路由
 
@@ -207,8 +207,8 @@ harness 的 LLM 抽象只处理文本，因此生图直接对话提供商的 **O
       model: ""                            # 示例：gpt-image-2（已标记「允许图片生成」）
     engine:
       enabled: false                       # 可选压缩引擎（与 dsh-compaction-basic 互斥）
-      thresholdRatio: 0.8
-      headroomTokens: 65536
+      thresholdRatio: 0.9
+      headroomTokens: 32768
       retainTail: false
       retainRatio: 0.16
       quoteRatio: 0.16
@@ -222,7 +222,7 @@ harness 的 LLM 抽象只处理文本，因此生图直接对话提供商的 **O
 
 ### 统一配置表单与迁移
 
-需要 Node.js 24.9+ 和 DSH `^0.4.0-alpha.1`。在插件详情页中配置视觉、压缩、生图及压缩引擎分组；提供方和模型字段填写官方模型设置中已有的路由 ID。保存后应用到后续请求。
+需要 Node.js 24.9+ 和 DSH `^0.4.0-rc.1`。在插件详情页中配置视觉、压缩、生图及压缩引擎分组；提供方和模型字段填写官方模型设置中已有的路由 ID。保存后应用到后续请求。
 
 配置保存到 `<profile>/config/dsh-auxiliary/config.json`，与官方模型设置隔离。Cordis 行配置仍可作为首次注册的默认值；已有文件优先生效。停止 profile 后编辑文件，重新加载插件或重启生效。
 

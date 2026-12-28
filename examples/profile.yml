@@ -32,8 +32,8 @@
     # 可选：替换默认压缩后端，使用显式“压缩”指令（与 dsh-compaction-basic 互斥，复用 compact 路由）
     engine:
       enabled: false
-      thresholdRatio: 0.8
-      headroomTokens: 65536
+      thresholdRatio: 0.9
+      headroomTokens: 32768
       retainTail: false
       retainRatio: 0.16
       quoteRatio: 0.16

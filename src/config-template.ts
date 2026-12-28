@@ -65,14 +65,14 @@ export function createConfigTemplate(base: PluginConfig) {
     object('imagegen', '图片生成模型', route()),
     object('engine', '压缩引擎', [
       { type: 'boolean', key: 'enabled', label: '启用', default: false },
-      { type: 'number', key: 'thresholdRatio', label: '触发比例', default: 0.8, min: 0.01, max: 0.99 },
+      { type: 'number', key: 'thresholdRatio', label: '触发比例', default: 0.9, min: 0.01, max: 0.99 },
       {
         type: 'number',
         key: 'headroomTokens',
         label: '预留余量（Tokens）',
         default: DEFAULT_ENGINE_HEADROOM_TOKENS,
         min: 0,
-        description: '压缩阈值除受触发比例限制外，还会受「上下文窗口 − 输出预留 − 预留余量」封顶；默认 65536，中小窗口模型可调低（如 16384 或 8192，0 表示不额外扣减）。',
+        description: '压缩阈值除受触发比例限制外，还会受「上下文窗口 − 预留余量」封顶（不再重复扣减输出预留）；默认 32768，中小窗口模型可调低（如 16384 或 8192，0 表示不额外扣减）。',
       },
       { type: 'boolean', key: 'retainTail', label: '保留尾部原消息', default: false, description: '开启后在摘要检查点后逐字保留最近消息；关闭时以文本形式引用最近对话。' },
       { type: 'number', key: 'retainRatio', label: '保留比例', default: 0.16, min: 0.01, max: 0.99, description: '仅在开启「保留尾部原消息」时生效，且必须小于触发比例。' },
