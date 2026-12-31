@@ -25,9 +25,8 @@ import { PLUGIN_NAME, type ResolvedPluginConfig } from './config.js';
 /**
  * `ToolArgsError` 的构造入口。
  *
- * 类本身由 dshloader 的 `dsh` 门面在启动期解析（它是 `@deepseek-ai/dsh-tools`
- * 的模块级导出，不是服务方法），因此不能在模块求值期拿到；本 helper 把「取类 +
- * new」收在一处，调用点保持原样可读。
+ * 类本身由 `./dsh.js` 门面导出（它是 `@deepseek-ai/dsh-tools`
+ * 的模块级导出，不是服务方法），本 helper 把「取类 + new」收在一处，调用点保持原样可读。
  */
 function argsError(messages: string[]): Error {
   const ToolArgsError = dsh().tools.ToolArgsError;
