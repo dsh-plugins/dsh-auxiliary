@@ -101,7 +101,7 @@
     "@deepseek-ai/dsh-system-prompt": "0.4.1-alpha.1",
     "@deepseek-ai/dsh-timeout": "0.4.1-alpha.1",
     "@deepseek-ai/dsh-tools": "0.4.1-alpha.1",
-    "@dsh-plugin/dsh-ui-components": "^0.2.0",
+    "@dsh-plugin/dsh-ui-components": "0.2.0-dev.49965390383",
     "@types/node": "^24.13.3",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

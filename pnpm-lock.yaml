@@ -76,8 +76,8 @@ importers:
         specifier: 0.4.1-alpha.1
         version: 0.4.1-alpha.1(@deepseek-ai/cordis@4.3.1-alpha.1)(@deepseek-ai/dsh-agent@0.4.1-alpha.1(f6388ba08321fd8b0585a80a98b6b73b))(@deepseek-ai/dsh-error@0.4.1-alpha.1(@deepseek-ai/cordis@4.3.1-alpha.1))(@deepseek-ai/dsh-llm@0.4.1-alpha.1(@deepseek-ai/cordis@4.3.1-alpha.1)(@deepseek-ai/dsh-error@0.4.1-alpha.1(@deepseek-ai/cordis@4.3.1-alpha.1)))(@deepseek-ai/dsh-scope@0.4.1-alpha.1(@deepseek-ai/cordis@4.3.1-alpha.1))(@deepseek-ai/dsh-session@0.4.1-alpha.1(@deepseek-ai/cordis@4.3.1-alpha.1)(@deepseek-ai/dsh-llm@0.4.1-alpha.1(@deepseek-ai/cordis@4.3.1-alpha.1)(@deepseek-ai/dsh-error@0.4.1-alpha.1(@deepseek-ai/cordis@4.3.1-alpha.1))))(@deepseek-ai/dsh-system-prompt@0.4.1-alpha.1(be90dc3ec19ffe4c408bafc7f79c16f7))(@deepseek-ai/dsh-user-approval@0.4.1-alpha.1(35597e60423a107c5bbd797f2e81e6c2))
       '@dsh-plugin/dsh-ui-components':
-        specifier: ^0.2.0
-        version: 0.2.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.2.0-dev.49965390383
+        version: 0.2.0-dev.49965390383(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: ^24.13.3
         version: 24.13.3
@@ -615,8 +615,8 @@ packages:
       react-dom:
         optional: true
 
-  '@dsh-plugin/dsh-ui-components@0.2.0':
-    resolution: {integrity: sha512-YIBaGrIyw7U3L3z0M7CG4s1JhfZyI5LRpaMUiPo5RBDb8qknSQ9+xNHZw94bIZkawklAf4aWCEqto2iMVK3NTg==}
+  '@dsh-plugin/dsh-ui-components@0.2.0-dev.49965390383':
+    resolution: {integrity: sha512-NAXkdwei/yxIBGqfPNuHQAPDpqkE+Xdgm0QII0dpbdXGGRHPdmathZYkRyOUG2xQKEnLsjhGJFObzN54txdu0A==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
       react: '>=18'
@@ -2072,7 +2072,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@dsh-plugin/dsh-ui-components@0.2.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@dsh-plugin/dsh-ui-components@0.2.0-dev.49965390383(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@arco-design/web-react': 2.66.18(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@icon-park/react': 1.4.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
